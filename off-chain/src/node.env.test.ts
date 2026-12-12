@@ -119,6 +119,35 @@ describe("loadEnv provider selection", () => {
     expect(result.missing).toContain("MNEMONIC");
   });
 
+  it("refuses a Submit API resource for a different network than CARDANO_NETWORK", () => {
+    env({
+      INDEXER_URL: "",
+      DEMETER_API_KEY: "demeter-key",
+      CARDANO_NETWORK: "preprod",
+      SUBMIT_API_URL: "https://cardano-preview.submitapi-m1.demeter.run",
+      SUBMIT_API_KEY: "submit-key",
+      MNEMONIC,
+    });
+    const result = loadEnv([]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    // A preprod transaction sent to a preview endpoint dies inside the node with
+    // an opaque decoder error, so the mismatch is caught before signing.
+    expect(result.missing.join(" ")).toMatch(/serves preview but CARDANO_NETWORK is preprod/);
+  });
+
+  it("accepts the Submit API resource of the configured network", () => {
+    env({
+      INDEXER_URL: "",
+      DEMETER_API_KEY: "demeter-key",
+      CARDANO_NETWORK: "preprod",
+      SUBMIT_API_URL: "https://cardano-preprod.submitapi-m1.demeter.run",
+      SUBMIT_API_KEY: "submit-key",
+      MNEMONIC,
+    });
+    expect(loadEnv([]).ok).toBe(true);
+  });
+
   it("keeps the separate Submit API resource when it is configured", () => {
     env({
       INDEXER_URL: "",

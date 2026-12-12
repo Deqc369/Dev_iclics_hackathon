@@ -125,6 +125,16 @@ export function loadEnv(envFile = "../.env"): EnvResult {
   if (submitApiUrl && !submitApiKey)
     missing.push("SUBMIT_API_KEY (SUBMIT_API_URL is set)");
 
+  // ...and it has to serve the same network the transactions are built for.
+  // Demeter names the network in the resource host, so the mismatch is
+  // detectable; catching it here beats a rejected submission later.
+  const submitNetwork = submitApiUrl.match(/cardano-(preview|preprod|mainnet)\./);
+  const networkName = network in NETWORK_IDS ? network : "preview";
+  if (submitNetwork && submitNetwork[1] !== networkName)
+    missing.push(
+      `SUBMIT_API_URL serves ${submitNetwork[1]} but CARDANO_NETWORK is ${networkName} (leave SUBMIT_API_URL empty to submit through the fetcher)`,
+    );
+
   // A signing wallet is needed in both modes.
   if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
   if (missing.length > 0) return { ok: false, missing };

@@ -36,6 +36,13 @@ export const PROVIDER_URL = trimmed(raw.VITE_PROVIDER_URL);
 /** A Demeter resource key, expanded into its Blockfrost-compatible base URL. */
 export const DEMETER_API_KEY = trimmed(raw.VITE_DEMETER_API_KEY);
 
+/**
+ * The resource key for VITE_PROVIDER_URL, when that endpoint authenticates with
+ * a header. Demeter's current Blockfrost-compatible resources work this way: the
+ * endpoint is its own host and the key is not part of the hostname.
+ */
+export const PROVIDER_KEY = trimmed(raw.VITE_PROVIDER_KEY);
+
 /** Optional: prefill the seed UTxO that identifies the natillera. */
 export const CONFIGURED_SEED = trimmed(raw.VITE_NATILLERA_SEED);
 

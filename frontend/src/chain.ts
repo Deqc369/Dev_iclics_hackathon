@@ -15,7 +15,7 @@ import {
 } from "@meshsdk/core";
 import { NatilleraContract, type NatilleraState } from "@natillera/core";
 
-import { NETWORK, providerBaseUrl } from "./config";
+import { NETWORK, PROVIDER_KEY, providerBaseUrl } from "./config";
 
 /** `txHash#index` of the seed UTxO the natillera is parameterised by. */
 export type SeedRef = { txHash: string; outputIndex: number };
@@ -25,6 +25,7 @@ export type LoadedNatillera = { state: NatilleraState; lovelace: bigint };
 
 let provider: BlockfrostProvider | null = null;
 let providerUrl = "";
+let providerKey = "";
 
 /**
  * One provider for the session. It caches reads (protocol parameters, cost
@@ -36,9 +37,20 @@ let providerUrl = "";
  */
 export function chainProvider(): BlockfrostProvider {
   const url = providerBaseUrl();
-  if (provider === null || providerUrl !== url) {
+  const key = PROVIDER_KEY;
+  if (provider === null || providerUrl !== url || providerKey !== key) {
     provider = new BlockfrostProvider(url);
+    // An endpoint that authenticates with a header (Demeter's current resource
+    // shape) gets its key attached to the axios instance Mesh created. The
+    // older key-in-hostname shape needs nothing.
+    if (key !== "") {
+      const axiosInstance = (provider as unknown as {
+        _axiosInstance?: { defaults: { headers: { common: Record<string, string> } } };
+      })._axiosInstance;
+      if (axiosInstance) axiosInstance.defaults.headers.common["project_id"] = key;
+    }
     providerUrl = url;
+    providerKey = key;
   }
   return provider;
 }

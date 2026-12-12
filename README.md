@@ -338,6 +338,7 @@ other component (Vite is pointed at it with `envDir: ".."`, and only
 |----------|---------|
 | `VITE_CARDANO_NETWORK` | `preview`, `preprod` or `mainnet`. The network the transactions are built for. Defaults to `preprod` when unset |
 | `VITE_PROVIDER_URL` | Blockfrost-compatible base URL for reads **and** submission. Takes precedence over the key below |
+| `VITE_PROVIDER_KEY` | Key for `VITE_PROVIDER_URL` when that endpoint authenticates with a header, which is how Demeter serves its current Blockfrost-compatible resources |
 | `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
 | `VITE_NATILLERA_SEED` | Optional. Prefills the natillera's seed UTxO (`<txHash>#<index>`), so the page loads its state on open |
 

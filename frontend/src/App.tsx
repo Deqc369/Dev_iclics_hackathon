@@ -12,8 +12,10 @@ import {
 } from "./chain";
 import { CONFIGURED_SEED, NETWORK, configErrors } from "./config";
 import { errorMessage, parseSeedText, shortKey } from "./format";
+import { loadReglamento, type Reglamento } from "./reglamento";
 import { ActionsPanel } from "./components/ActionsPanel";
 import { CreatePanel } from "./components/CreatePanel";
+import { ReglamentoPanel, ReglamentoSummary } from "./components/ReglamentoPanel";
 import { StatePanel } from "./components/StatePanel";
 
 type InstalledWallet = { id: string; name: string; icon: string; version: string };
@@ -35,6 +37,17 @@ export function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The rulebook lives in this browser, one document per natillera. It is read
+  // once, keyed by the configured seed; the panel persists later edits under the
+  // seed currently in the field (the single key when there is none yet).
+  const [rulebook, setRulebook] = useState(() => loadReglamento(CONFIGURED_SEED));
+  const [rulebookOpen, setRulebookOpen] = useState(false);
+  const reglamento = rulebook.reglamento;
+
+  const updateReglamento = (next: Reglamento): void => {
+    setRulebook((current) => ({ reglamento: next, problem: current.problem }));
+  };
 
   const configurationErrors = configErrors();
 
@@ -275,6 +288,23 @@ export function App() {
         {loadError === null ? null : <p className="reason">{loadError}</p>}
       </section>
 
+      {rulebook.problem === null ? null : (
+        <div className="banner warn" role="status">
+          <p>{rulebook.problem}</p>
+        </div>
+      )}
+
+      <ReglamentoSummary reglamento={reglamento} onEdit={() => setRulebookOpen(true)} />
+
+      {rulebookOpen ? (
+        <ReglamentoPanel
+          reglamento={reglamento}
+          seed={seedText.trim() === "" ? null : seedText.trim()}
+          onChange={updateReglamento}
+          onClose={() => setRulebookOpen(false)}
+        />
+      ) : null}
+
       {notice === null ? null : (
         <div className="banner ok" role="status">
           <p>{notice}</p>
@@ -312,6 +342,7 @@ export function App() {
         busy={busy}
         connected={wallet !== null}
         hasSeed={seedParses}
+        reglamento={reglamento}
         onRun={run}
         create={create}
       />

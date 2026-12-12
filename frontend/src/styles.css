@@ -299,3 +299,69 @@ code {
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+
+/* The rulebook editor: one fieldset per block of the rulebook, one rule per
+   parameter. No framework — the schema decides how many there are. */
+.group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px 16px;
+  margin: 0;
+  background: var(--panel-2);
+}
+
+.group legend {
+  padding: 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.group-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rule .field {
+  flex: 0 1 auto;
+}
+
+.issues {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.issue {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.issue.error {
+  color: var(--danger);
+}
+
+.issue.warn {
+  color: var(--warn);
+}
+
+input[type="checkbox"] {
+  width: auto;
+  align-self: flex-start;
+  accent-color: var(--accent);
+}
+
+.hidden-file {
+  display: none;
+}

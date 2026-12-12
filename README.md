@@ -351,6 +351,51 @@ What it does:
 Amounts come from the datum in lovelace and are displayed in ADA; the commission
 is stored in basis points and displayed as a percentage.
 
+### The rulebook (reglamento)
+
+`docs/agent-administrador.md` is the family's rulebook; the app now carries it as
+configuration, not as prose. The **Reglamento** card shows the active document
+with its warnings, and *Editar el reglamento* opens an editor grouped in the
+rulebook's five blocks: **Grupo** (socios y roles), **Plata** (cuota, frecuencia,
+modalidad, comisión, aportes extraordinarios), **Mora** (multa y días de gracia),
+**Préstamos** (habilitado, límite, tasa, externos con fiador) and **Cierre**
+(fecha de liquidación, reparto de utilidades, retiro anticipado). The editor is
+schema-driven: `frontend/src/reglamento.ts` lists every parameter once — id,
+group, label, unit, input kind, default, help and validation — and the panel
+renders that list, so adding or removing a parameter is a one-entry change there.
+
+Two rules govern validation. An **error** means the value is impossible — the
+contract rejects it or the arithmetic does not work: a contribution that is not a
+positive integer, a commission outside 0–1000 basis points (0–10%), fewer than
+three members, a date that does not parse, a percentage outside 0–100. Errors are
+shown inline and block saving. A **warning** is legal or prudential advice and
+never blocks: more than 20 socios (captación masiva), an interest rate above the
+usury rate the family declared, a fine larger than the contribution, a
+liquidation date before the start. The usury rate is **user-entered**
+(`tasaUsuraReferencia`): it changes monthly and the app never hardcodes it —
+without it, the app asks instead of guessing.
+
+The rulebook lives **in the browser, off chain**, in `localStorage` under a key
+derived from the natillera's seed UTxO (a single key when no seed is set yet), so
+two different natilleras keep two documents. *Exportar JSON* downloads it as
+`reglamento-natillera.json` and *Importar archivo JSON* (or pasting the text)
+reads it back, which is how a family ends up with one agreed document. Import
+validates every entry and lists what it rejected — an unknown field, an
+impossible value, a wrong format or a truncated file — instead of dropping it
+silently. Defaults from the rulebook feed the create form's contribution,
+commission and expected member count.
+
+Plainly: **the on-chain contract only carries members, contribution, commission
+and turn order.** Fines, interest, grace days, extra contributions, profit
+sharing and early withdrawal are off-chain bookkeeping kept in this document; the
+contract's `Natillera` datum has no field for them.
+
+The rulebook has its own tests, which need no browser and no provider:
+
+```bash
+cd frontend && npx vitest run src/reglamento.test.ts
+```
+
 ### One command
 
 ```bash

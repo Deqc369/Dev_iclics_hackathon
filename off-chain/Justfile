@@ -56,6 +56,47 @@ create token lovelace: _install
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
 
+# --- Natillera (rotating savings club) — see ../spec/natillera.md -------------
+# These flows talk to the natillera validators. <members>, <order> and <signers>
+# are comma-separated verification key hashes; `me` means the wallet's own
+# payment key, and `-` as <order> keeps the members' order. The seed UTxO that
+# <create> spends parameterises the one-shot state-token policy, so it is saved
+# to natillera.json and every later command reads it from there. Chain and
+# wallet come from loadEnv(), exactly as the commands above do.
+
+# Print the decoded state of the natillera saved in natillera.json: roster,
+# turn order, round, who paid, who collected, and the pot locked at the script.
+natillera-status: _install
+    npx tsx src/cli-natillera.ts status
+
+# Create the natillera: mint the state token from a wallet seed UTxO and lock
+# the initial state. <contribution> is lovelace per member per round and
+# <commissionBps> is 0..1000 (0%–10%). At least 3 unique members are required.
+natillera-create members order contribution commissionBps: _install
+    npx tsx src/cli-natillera.ts create {{members}} {{order}} {{contribution}} {{commissionBps}}
+
+# Contribute (Aportar): the signing wallet must be a member that has not paid
+# yet this round; exactly <contribution> lovelace is added to the pot.
+natillera-contribute: _install
+    npx tsx src/cli-natillera.ts contribute
+
+# Collect (Cobrar): pay the current turn `contribution * members - commission`
+# and advance the round. Refused until every member has paid.
+natillera-collect: _install
+    npx tsx src/cli-natillera.ts collect
+
+# Reorder (Reordenar): replace the future turn order. Needs the organizer plus a
+# strict majority of member signatures, given as comma-separated key hashes in
+# <signers> (they must be keys this wallet can sign with, else the transaction
+# is left unsigned and reported). Cannot move a turn already collected.
+natillera-reorder order signers="": _install
+    npx tsx src/cli-natillera.ts reorder {{order}} {{signers}}
+
+# Close (Cerrar): burn the state token once every round is paid and return the
+# remaining pot to the organizer. Refused while a round is still open.
+natillera-close: _install
+    npx tsx src/cli-natillera.ts close
+
 # Live smoke flow: prove the Settings + gift-card round trip on whatever chain
 # loadEnv() resolves — a local devnet (INDEXER_URL) or a public network through
 # Demeter (DEMETER_API_KEY) — with no faucet. Reuses settings.json when it

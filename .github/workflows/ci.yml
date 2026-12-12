@@ -1,0 +1,71 @@
+# Builds the project and runs every test, including the end-to-end devnet
+# round-trip.
+#
+# Why CI runs the devnet test: Yaci DevKit supports Linux x64 and macOS arm64
+# only, so `just test-integration` cannot start the devnet on Windows. On Linux
+# it does, and `CARDANO_INIT_REQUIRE_DEVNET=1` turns the template's graceful
+# "no devnet, skip the test" path into a hard failure. A green run here
+# therefore proves the devnet came up and the off-chain <-> on-chain seam ran,
+# instead of passing vacuously.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: just build + just test (Yaci devnet end-to-end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      # @contracts-library/meshjs requires Node.js 22 or later.
+      - name: Install Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # yaci-cli and yaci-store are JVM services.
+      - name: Install JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Aiken
+        uses: aiken-lang/setup-aiken@v1
+        with:
+          # Keep in lockstep with the compiler pinned in on-chain/aiken.toml.
+          version: v1.1.24
+
+      - name: Install Yaci DevKit
+        run: npm install -g @bloxbean/yaci-devkit@0.12
+
+      - name: Build
+        run: just build
+
+      - name: Test
+        env:
+          CARDANO_INIT_REQUIRE_DEVNET: "1"
+        run: just test
+
+      - name: Upload devnet log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yaci-devnet-log
+          path: devnet/.yaci-devnet.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

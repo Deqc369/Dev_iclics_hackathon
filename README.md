@@ -70,6 +70,21 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+## Platform notes
+
+`just build` works on Windows, Linux and macOS. The **devnet integration test does not run on Windows**: Yaci DevKit supports Linux x64 and macOS arm64 only, and the npm wrapper exits with `Unsupported platform: win32`.
+
+On Windows, `just test` therefore stops at the devnet step. Two ways to work around it:
+
+- Keep Yaci DevKit off `PATH` (`npm uninstall -g @bloxbean/yaci-devkit`). The devnet script then takes its graceful path: the integration test runs without a devnet and skips itself, so `just test` passes and still covers the on-chain and off-chain units.
+- Rely on CI, which runs the real end-to-end round-trip on Linux (see below).
+
+Never treat a skipped integration test as proof. If you need the end-to-end run locally, use Linux, macOS, or a Linux container.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `just build` and `just test` on Ubuntu with the same Aiken version pinned in `on-chain/aiken.toml`, plus JDK 21 and Yaci DevKit. It sets `CARDANO_INIT_REQUIRE_DEVNET=1`, which turns the template's graceful "no devnet, skip the test" path into a hard failure — a green run proves the devnet actually started and the end-to-end round-trip ran.
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:

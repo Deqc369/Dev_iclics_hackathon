@@ -11,12 +11,30 @@ import {
   BlockfrostProvider,
   deserializeAddress,
   type TxWallet,
+  type UTxO,
 } from "@meshsdk/core";
-import { NatilleraContract, type NatilleraState } from "@natillera/core";
+import {
+  NatilleraContract,
+  type NatilleraSettingsInput,
+  type NatilleraState,
+} from "@natillera/core";
 
-import { NETWORK, providerAuthKey, providerBaseUrl } from "./config";
+import {
+  NETWORK,
+  SETTINGS_ADDRESS,
+  SETTINGS_POLICY,
+  SETTINGS_TOKEN_NAME,
+  providerAuthKey,
+  providerBaseUrl,
+} from "./config";
 import { errorMessage } from "./format";
 import { translate, type Lang } from "./i18n";
+import {
+  pickSettingsUtxo,
+  settingsPaused,
+  settingsUnit,
+  type SettingsStatus,
+} from "./settings";
 
 /** `txHash#index` of the seed UTxO the natillera is parameterised by. */
 export type SeedRef = { txHash: string; outputIndex: number };
@@ -68,6 +86,49 @@ const readOnlyWallet: TxWallet = {
 };
 
 /**
+ * The Settings UTxO this session read, if any. One fetch feeds both the pause
+ * banner and — as the reference input — `Cobrar`, so there is no second copy of
+ * the flag and no second chain read for the same UTxO.
+ */
+let settingsUtxo: UTxO | null = null;
+
+/**
+ * The Settings reference `NatilleraContract` needs at construction. v3 made the
+ * Settings script hash a parameter of the spend validator, so without this the
+ * state address is unknown and every flow refuses. The policy/token/address
+ * come from configuration; the UTxO is attached once it has been read.
+ */
+function settingsInput(): NatilleraSettingsInput {
+  const configured = {
+    policyId: SETTINGS_POLICY,
+    tokenName: SETTINGS_TOKEN_NAME,
+    address: SETTINGS_ADDRESS,
+  };
+  return settingsUtxo === null ? configured : { ...configured, utxo: settingsUtxo };
+}
+
+/**
+ * Read the Settings instance from the chain: the UTxO at the Settings address
+ * that carries the Settings NFT. The browser has no `settings.json` to read, so
+ * this is the only way it learns the pause flag — and the UTxO it finds is the
+ * one the contract later attaches as a reference input. Never throws: a
+ * provider failure is a status the page explains in Spanish.
+ */
+export async function readSettings(lang: Lang = "es"): Promise<SettingsStatus> {
+  const unit = settingsUnit({ policyId: SETTINGS_POLICY, tokenName: SETTINGS_TOKEN_NAME });
+  try {
+    const provider = chainProvider(lang);
+    const utxos = await provider.fetchAddressUTxOs(SETTINGS_ADDRESS, unit);
+    const utxo = pickSettingsUtxo(utxos, unit);
+    if (utxo === null) return { kind: "missing" };
+    settingsUtxo = utxo;
+    return { kind: "loaded", paused: settingsPaused(utxo) === true };
+  } catch (settingsError) {
+    return { kind: "failed", error: errorMessage(settingsError) };
+  }
+}
+
+/**
  * The contract bindings for one natillera (identified by its seed UTxO).
  *
  * The wallet is any `TxWallet`: a CIP-30 wallet or the demo signer, which
@@ -79,6 +140,7 @@ export function natilleraFor(seed: SeedRef, wallet?: TxWallet): NatilleraContrac
     network: NETWORK,
     wallet: wallet ?? readOnlyWallet,
     seed,
+    settings: settingsInput(),
   });
 }
 

@@ -57,6 +57,41 @@ export const PROVIDER_KEY = trimmed(raw.VITE_PROVIDER_KEY);
 export const CONFIGURED_SEED = trimmed(raw.VITE_NATILLERA_SEED);
 
 /**
+ * v3: the contracts-library Settings instance this deployment is bound to.
+ *
+ * The natillera spend validator is parameterised by the Settings script hash,
+ * so its state address — and the `pause_protocol` that gates `Cobrar` — only
+ * exist when this instance is known. The browser cannot read
+ * `off-chain/settings.json`, so the instance is identified the way the chain
+ * identifies it: by its NFT. `VITE_SETTINGS_POLICY` and
+ * `VITE_SETTINGS_TOKEN_NAME` name that NFT, and `VITE_SETTINGS_ADDRESS` is the
+ * Settings script address that holds it; the app fetches the UTxO carrying the
+ * token from there at runtime.
+ *
+ * The defaults are the instance launched for this deployment (`settings-init`,
+ * see `off-chain/settings.json`): policy id `b293…c43c`, asset name `settings`
+ * (`73657474696e6773` hex), and the address derived from that deployment's
+ * seed/auth key. The address only differs by network, so mainnet gets its own
+ * default. A different deployment overrides all three in the root `.env` — no
+ * code edit, and no second configuration file.
+ */
+export const SETTINGS_POLICY =
+  trimmed(raw.VITE_SETTINGS_POLICY) || "b293dcb25b036748ef53e09106843d3997b171a14631115f9b97c43c";
+
+export const SETTINGS_TOKEN_NAME = trimmed(raw.VITE_SETTINGS_TOKEN_NAME) || "73657474696e6773";
+
+export const SETTINGS_ADDRESS =
+  trimmed(raw.VITE_SETTINGS_ADDRESS) ||
+  (NETWORK === "mainnet"
+    ? "addr1wxef8h9jtvpkwj8020sfzp5y85ue0vt359rrzy2lnwtug0qc0mj67"
+    : "addr_test1wzef8h9jtvpkwj8020sfzp5y85ue0vt359rrzy2lnwtug0qr80w4m");
+
+/** A Settings NFT policy id is 28 bytes, written as 56 hex characters. */
+export function settingsPolicyValid(policy: string = SETTINGS_POLICY): boolean {
+  return /^[0-9a-fA-F]{56}$/.test(policy);
+}
+
+/**
  * Optional: the mnemonic behind the demo signer. When it is set the wallet card
  * offers a secondary, clearly-labelled testnet signer, because no CIP-30
  * extension can be installed in the verification browser. It is never shown;
@@ -84,6 +119,9 @@ export function configErrors(lang: Lang = "es"): string[] {
   }
   if (PROVIDER_URL === "" && PROVIDER_PROXY === "" && DEMETER_API_KEY === "") {
     errors.push(translate(lang, "config.noProvider"));
+  }
+  if (!settingsPolicyValid()) {
+    errors.push(translate(lang, "config.settingsPolicy", { found: SETTINGS_POLICY }));
   }
   return errors;
 }

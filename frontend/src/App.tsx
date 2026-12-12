@@ -12,6 +12,7 @@ import {
   chainProvider,
   natilleraFor,
   readNatilleraOutcome,
+  readSettings,
   walletKeyHash,
   type LoadedNatillera,
   type ReadOutcome,
@@ -35,6 +36,12 @@ import {
   type Reglamento,
 } from "./reglamento";
 import { initialSeedText, saveSeed } from "./seed";
+import {
+  settingsNotice,
+  settingsProblem,
+  settingsStatusText,
+  type SettingsStatus,
+} from "./settings";
 import { parseShare, SHARE_PREFIX, type ShareLoad } from "./share";
 import {
   applyTheme,
@@ -107,6 +114,21 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedNatillera | null>(null);
   const [loadProblem, setLoadProblem] = useState<LoadProblem | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // v3: the contracts-library Settings instance the validator is bound to. It is
+  // read from the chain once, and the same UTxO is handed to the contract as the
+  // reference input `Cobrar` reads. No wallet is needed to read it.
+  const [settings, setSettings] = useState<SettingsStatus | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const status = await readSettings();
+      if (!cancelled) setSettings(status);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -651,6 +673,26 @@ export function App() {
           <p className={loadProblem.kind === "closed" ? "muted" : "reason"} role="status">
             {loadProblem.message}
           </p>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="settings-heading">
+        <header className="card-head">
+          <h2 id="settings-heading">{t("settings.heading")}</h2>
+          <p className="muted">{t("settings.blurb")}</p>
+        </header>
+        {settingsProblem(settings, lang) === null ? null : (
+          <p className="reason" role="status">
+            {settingsProblem(settings, lang)}
+          </p>
+        )}
+        {settingsNotice(settings, lang) === null ? null : (
+          <p className="reason" role="status">
+            {settingsNotice(settings, lang)}
+          </p>
+        )}
+        {settingsStatusText(settings, lang) === null ? null : (
+          <p className="muted small">{settingsStatusText(settings, lang)}</p>
         )}
       </section>
 

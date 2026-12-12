@@ -258,6 +258,20 @@ const es = {
   "chainBook.orderNote":
     "El orden de los turnos también va en la cadena, en el dato del contrato: es la única regla de turno que el contrato verifica en cada cobro.",
 
+  // --- Settings del protocolo (contracts-library) ------------------------
+  "settings.heading": "Settings del protocolo",
+  "settings.blurb":
+    "La pausa del protocolo vive en la instancia de Settings de contracts-library: el validador de esta natillera la lee antes de pagar un cobro. Esta página busca esa instancia en la cadena por su token y le muestra lo que dice.",
+  "settings.paused":
+    "El club está en pausa: los aportes y la cancelación siguen funcionando; cobrar no se puede.",
+  "settings.missing":
+    "No encontramos la instancia de Settings en esta red. Sin ella el contrato no sabe si el club está en pausa ni puede cobrar: revise VITE_SETTINGS_POLICY, VITE_SETTINGS_TOKEN_NAME y VITE_SETTINGS_ADDRESS en el .env de la raíz.",
+  "settings.failed":
+    "No pudimos leer la instancia de Settings en esta red: {error}",
+  "settings.status": "Instancia de Settings: {state}",
+  "settings.statePaused": "en pausa",
+  "settings.stateActive": "sin pausa",
+
   // --- Config ------------------------------------------------------------
   "config.badNetwork":
     'VITE_CARDANO_NETWORK="{found}" no es una red conocida. Use una de {names}; mientras tanto se arma para "{network}".',
@@ -265,6 +279,8 @@ const es = {
     "No hay proveedor de lectura configurado: las lecturas fallarán hasta que el .env de la raíz defina VITE_PROVIDER_URL (una URL base compatible con Blockfrost) o VITE_DEMETER_API_KEY (una llave de recurso de Demeter), o VITE_PROVIDER_PROXY (un proxy que firma la llamada). Reinicie `just frontend` después de editar el .env.",
   "config.noProviderThrow":
     "No hay proveedor de lectura configurado. Ponga VITE_PROVIDER_URL, VITE_PROVIDER_PROXY o VITE_DEMETER_API_KEY en el .env de la raíz y reinicie `just frontend`.",
+  "config.settingsPolicy":
+    'VITE_SETTINGS_POLICY="{found}" no es un policy id de 56 caracteres hex. Use el policy id de la instancia de Settings de su red, o deje la variable vacía para usar la instancia de este despliegue.',
 
   // --- Rulebook: schema labels, groups, units, options -------------------
   "group.grupo.label": "Grupo — socios y roles",
@@ -904,6 +920,20 @@ const en: Record<MessageKey, string> = {
   "chainBook.orderNote":
     "The turn order also goes on chain, in the contract's datum: it is the only turn rule the contract verifies on every collection.",
 
+  // --- Protocol Settings (contracts-library) ------------------------------
+  "settings.heading": "Protocol Settings",
+  "settings.blurb":
+    "The protocol pause lives in the contracts-library Settings instance: this natillera's validator reads it before paying a collection. This page finds that instance on chain by its token and shows what it says.",
+  "settings.paused":
+    "The club is paused: contributions and cancellation still work; collecting does not.",
+  "settings.missing":
+    "We could not find the Settings instance on this network. Without it the contract cannot tell whether the club is paused or collect: check VITE_SETTINGS_POLICY, VITE_SETTINGS_TOKEN_NAME and VITE_SETTINGS_ADDRESS in the root .env.",
+  "settings.failed":
+    "We could not read the Settings instance on this network: {error}",
+  "settings.status": "Settings instance: {state}",
+  "settings.statePaused": "paused",
+  "settings.stateActive": "not paused",
+
   // --- Config ------------------------------------------------------------
   "config.badNetwork":
     'VITE_CARDANO_NETWORK="{found}" is not a known network. Use one of {names}; building for "{network}" until then.',
@@ -911,6 +941,8 @@ const en: Record<MessageKey, string> = {
     "No read provider configured: reads will fail until the root .env sets VITE_PROVIDER_URL (a Blockfrost-compatible base URL), VITE_PROVIDER_PROXY (a proxy that signs the call) or VITE_DEMETER_API_KEY (a Demeter resource key). Restart `just frontend` after editing .env.",
   "config.noProviderThrow":
     "No read provider configured. Put VITE_PROVIDER_URL, VITE_PROVIDER_PROXY or VITE_DEMETER_API_KEY in the root .env and restart `just frontend`.",
+  "config.settingsPolicy":
+    'VITE_SETTINGS_POLICY="{found}" is not a 56-hex-character policy id. Use the policy id of your network\'s Settings instance, or leave the variable empty to use this deployment\'s instance.',
 
   // --- Rulebook: schema labels, groups, units, options -------------------
   "group.grupo.label": "Group — members and roles",

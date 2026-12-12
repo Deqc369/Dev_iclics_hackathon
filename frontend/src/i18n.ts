@@ -59,8 +59,7 @@ export function saveLang(lang: Lang, storage: LangStorage | null = defaultStorag
 const es = {
   // --- Shell -------------------------------------------------------------
   "app.title": "Natillera",
-  "app.tagline":
-    "Una natillera de ahorro rotativo en Cardano. La plata nunca está en manos de una persona: está en el validador hasta que la ronda se completa y le toca a ese socio.",
+  "app.tagline": "El pozo vive en el contrato, no en una persona.",
   "app.controls.label": "Preferencias de la página",
   "app.controls.language": "Idioma",
   "app.controls.theme": "Tema",
@@ -706,8 +705,7 @@ export type MessageKey = keyof typeof es;
 const en: Record<MessageKey, string> = {
   // --- Shell -------------------------------------------------------------
   "app.title": "Natillera",
-  "app.tagline":
-    "A rotating savings club on Cardano. The money never sits with a person: it sits at the validator until a round is complete and it is that member's turn.",
+  "app.tagline": "The pot lives in the contract, not with a person.",
   "app.controls.label": "Page preferences",
   "app.controls.language": "Language",
   "app.controls.theme": "Theme",

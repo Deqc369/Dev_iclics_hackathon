@@ -134,9 +134,17 @@ body {
 }
 
 .masthead-tagline {
-  margin: 6px 0 0;
-  max-width: 46ch;
-  font-size: 13.5px;
+  margin: 5px 0 0;
+  max-width: 40ch;
+  font-size: 14px;
+  line-height: 1.45;
+  /* Una línea, dos como máximo: el lema no compite con el logo ni empuja el
+     contenido. `balance` reparte el corte si alguna traducción crece. */
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 560px) {

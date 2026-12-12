@@ -254,7 +254,55 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 
 ## Deployed on preprod
 
-A complete cycle has been run against `cardano-preprod`, with the validator enforcing every rule at each step. This is the deployment to look at; the addresses are the proof, the transaction trail is the audit.
+Two versions exist, on purpose, and the README says which is which. **v2 is the current one**; v1 stays documented because its natilleras are still valid under the script they were created with and cannot be migrated (M6 in the audit).
+
+### v2 — the current contract
+
+| | |
+|---|---|
+| Network | `cardano-preprod` |
+| `natillera.spend` script hash | `470448a3e3845d2adb2346b1810bd2e6cbf708fe6aa6f3165374a852` |
+| `state_token.mint` script hash | `b4f5d111ff7430098fef0fc909e519e6a2683b531a88d7f211ea7f56` |
+| State token asset name | `natillera2` |
+| Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
+| Round duration / bond | 30 days / one contribution |
+
+Two v2 natilleras were run on preprod:
+
+**A live one**, with a round open:
+
+| | |
+|---|---|
+| State address | `addr_test1wq0mtgszjmfjhpu7ytueh9l8ytrvvq5ff3543y08u0qmugqarp0ux` |
+| State token unit | `31759f474f127ea9763d4d0d2971b6af63244b7dd26ca5c90fb1fe086e6174696c6c65726132` |
+| Seed UTxO | `9b7a0704df1f7a6a0277a3a4dd2263d75ec0fcad50994cfb92c741facceaa439#1` |
+| Creation | `65dc67c4affb3481e042883f8af361d9884006a776ae37879349eb9a856600ed` |
+| One member's contribution | `…` (see `just -f off-chain/Justfile alertas` for the current state) |
+
+**And the proof that C1 is closed**, a natillera created with a 90-second round where the third member never paid. The round could not complete, the deadline passed, and anyone could cancel:
+
+| Step | Transaction |
+|---|---|
+| Create (`roundDuration` 90 s) | `f549c4adf14d2709f98424a688e257235eeaa70a13a11b59c4b9f48e0e6098c5` |
+| Contribution from the organizer | `bbbca252d649ccecabcb4960a1ee09785916f8648bc98a1e35e3eaf8c4230a95` |
+| Contribution from the second member | `afea505fc501a4d18ccf5bced59c1df1e89707321f27ee3e7abbc5f6404c62aa` |
+| The third member never paid | — |
+| `Cancelar` after the deadline | `87c1354bd44ab12a307e040a3f53614c60564278954ebddd0b22c590670b8118` |
+
+Result: 22.5 ADA back to each of the two contributors, the state token burned, nothing left at the script. **No deadlock.** Before v2 this pot would have been stuck forever.
+
+### v1 — the first deployment, kept for the record
+
+| | |
+|---|---|
+| Network | `cardano-preprod` |
+| Natillera state address | `addr_test1wpfpun7g9q8sug7zvka60cunte7kfpsmtm8art0eeg6fk6ceazr75` |
+| `natillera.spend` script hash | `521e4fc8280f0e23c265bba7e3935e7d64861b5ecfd1adf9ca349b6b` |
+| State token policy id | `28155645b70b4d07f9f7856ca6048369d9d604f9da4ae29591518cde` |
+| State token asset name | `natillera` |
+| Seed UTxO | `177a74463da2dd645fbf45b73a54d208aa36c5f480345dd884ba90fb2f66669e#1` |
+
+### The v1 run, transaction by transaction
 
 | | |
 |---|---|

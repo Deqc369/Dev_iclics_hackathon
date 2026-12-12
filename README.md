@@ -166,6 +166,18 @@ A Blockfrost-compatible resource is the one that can fetch, so it is the one thi
 
 A **Submit API** resource is not a substitute: it broadcasts and cannot index. It goes in `SUBMIT_API_URL` + `SUBMIT_API_KEY`, and it is optional, because a Blockfrost-compatible resource submits too.
 
+### Keeping the read key out of the browser
+
+A `VITE_` key is inlined into the bundle, so anyone who opens the page can read it and spend its quota. For anything beyond a demo, run the read proxy instead: it keeps the key on your machine and exposes only the read paths.
+
+```bash
+PROVIDER_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0 \
+PROVIDER_KEY=<la llave> \
+just proxy          # http://localhost:8787/api/v0
+```
+
+Then the frontend points at it with `VITE_PROVIDER_PROXY=http://localhost:8787/api/v0` and no key at all. The proxy forwards GET only — submitting a transaction stays with the wallet's own submitter — and it refuses any path outside the Blockfrost read shape.
+
 ### If you have no Demeter key
 
 A Demeter Submit API resource can broadcast a transaction but cannot index UTxOs, so a Submit API key alone is not enough to build one. There are two ways in without one:

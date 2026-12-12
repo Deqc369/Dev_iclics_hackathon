@@ -61,6 +61,11 @@ build: build-on-chain build-off-chain
 test: build-on-chain test-on-chain test-off-chain test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
+# Read proxy: serves the chain to the browser without putting the provider key
+# in the bundle. Reads PROVIDER_URL and PROVIDER_KEY from the environment.
+proxy:
+    node tools/provider-proxy.mjs
+
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean

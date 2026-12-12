@@ -1,6 +1,7 @@
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
 use cardano/address
+use cardano/address.{Credential}
 use cardano/assets.{
   Assets, PolicyId, add, from_asset, from_lovelace, lovelace_of,
 }
@@ -43,6 +44,13 @@ validator state_token(seed: OutputReference) {
         expect [state_output] = carrying
         // The pot must be lovelace only (MVP), otherwise value would be stuck.
         expect True = carries_state_token(state_output.value, policy_id)
+        // Defence in depth: the state UTxO must be born at a script address. A
+        // key address can later hand the token to the natillera validator with
+        // any datum it likes, and no validator sees that transfer -- so the
+        // mint refuses to let a key address hold the state token at birth. This
+        // is a second lock, not the guarantee: the spend side revalidates the
+        // datum's whole shape (I11), which is what actually protects the pot.
+        expect Credential.Script(_) = state_output.address.payment_credential
         expect InlineDatum(raw_datum) = state_output.datum
         expect datum: Natillera = raw_datum
         // The Create rules from `spec/natillera.md`.
@@ -133,10 +141,36 @@ test create_accepts_a_valid_initial_datum() {
       [state_output_with(base_datum(), 5_000_000)],
       1,
     )
-  // The state UTxO exists exactly once and carries one state token.
-  lovelace_of(state_output_with(base_datum(), 5_000_000).value)
-    == 5_000_000
+  // The transaction really produces one state UTxO: a script address holding
+  // exactly one state token and the 5 ADA seed.
+  let state_utxos = state_outputs(tx.outputs, state_policy)
+  list.length(state_utxos) == 1
+    && list.all(state_utxos, fn(output) {
+      carries_state_token(output.value, state_policy)
+        && lovelace_of(output.value) == 5_000_000
+        && output.address.payment_credential == Credential.Script(state_policy)
+    })
     && run_mint(Mint, tx)
+}
+
+test i11_mint_cannot_leave_the_state_token_at_a_key_address_fail() fail {
+  // A key address can later hand the token to the natillera validator with any
+  // datum it chooses, and no validator sees that transfer: the token must be
+  // born at a script address.
+  let tx =
+    create_tx(
+      [mock_input(seed())],
+      [
+        Output {
+          address: address.from_verification_key(organizer_key),
+          value: state_value(5_000_000),
+          datum: InlineDatum(base_datum()),
+          reference_script: None,
+        },
+      ],
+      1,
+    )
+  run_mint(Mint, tx)
 }
 
 test i02_burn_of_exactly_one_token_accepts() {

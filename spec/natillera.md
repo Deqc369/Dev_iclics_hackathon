@@ -39,6 +39,15 @@ holds the money.
 - `Mint` is valid only in a transaction that consumes `seed`, and mints exactly
   one token under this policy. The seed being consumed is what makes the policy
   one-shot: no second natillera can share this policy id.
+- `Mint` also requires the output that receives the token to sit at a **script
+  address**. A key address could later hand the token to the natillera validator
+  together with any datum it liked, and no validator would see that transfer.
+  Refusing a key address at birth removes the easiest way to do that.
+- This address binding is defence in depth, not the guarantee. The mint policy is
+  parameterised by `seed` only; it cannot also require "this script's address",
+  because the natillera validator is parameterised by the policy id. Naming the
+  script hash inside the policy would be a fixed-point equation. The guarantee
+  against a forged datum is therefore on the spend side: see I11.
 - `Burn` is valid only when exactly one token under this policy is burned.
 
 ### `natillera` (spend)
@@ -49,6 +58,20 @@ holds the money.
 | Datum | `Natillera` (see below) |
 | Redeemer | `Aportar` \| `Cobrar` \| `Reordenar { order: List<VerificationKeyHash> }` \| `Cerrar` |
 
+Before any redeemer logic runs — for **every** redeemer, `Cerrar` included — the
+validator revalidates the whole shape of the datum it is spending: at least three
+members with no duplicates, `order` a permutation of `members`,
+`contribution > 0`, `0 <= commission_bps <= 1000`, `round` equal to
+`length(collected) + 1` and within `1..length(members) + 1`, and `collected` and
+`contributed` duplicate-free subsets of `members`. While the natillera is live,
+`length(collected) < length(members)`. This fails closed: a datum that does not
+describe a natillera cannot move a lovelace.
+
+The mint policy checks the same rules at birth, but a token minted elsewhere can
+be handed to this address by an ordinary key spend that no validator inspects.
+Revalidating here is what makes that path harmless (I11); it is deliberately not
+only a creation check.
+
 ```text
 Natillera {
   organizer:    VerificationKeyHash,
@@ -56,7 +79,7 @@ Natillera {
   order:        List<VerificationKeyHash>,   -- the turn order, a permutation of members
   contribution: Int,                         -- lovelace per member per round
   commission_bps: Int,                       -- 0..1000 (0% by default)
-  round:        Int,                         -- 1..length(members)
+  round:        Int,                         -- 1..length(members)+1, and always length(collected) + 1
   collected:    List<VerificationKeyHash>,   -- who already took the pot
   contributed:  List<VerificationKeyHash>,   -- who paid in the current round
 }
@@ -74,7 +97,8 @@ Natillera {
 
 Valid when: `length(members) >= 3`, `contribution > 0`,
 `0 <= commission_bps <= 1000`, `order` is a permutation of `members`, `round = 1`,
-`collected` and `contributed` are empty.
+`collected` and `contributed` are empty, and the output holding the state token is
+at a script address.
 
 ### Contribute (`Aportar`)
 
@@ -127,8 +151,10 @@ burned; no value remains at the validator.
 
 ## Invariants
 
-These are the properties the protocol must never break. Each one is a test in
-`on-chain/validators/natillera_test.ak`.
+These are the properties the protocol must never break. Each one has tests
+inline in its validator's file (`on-chain/validators/natillera.ak`,
+`on-chain/validators/state_token.ak`), the same way the gift card keeps its tests
+beside the validator in `giftcard.ak`; there is no separate test module.
 
 - **I1 — One state object.** Every transaction that spends the state UTxO either
   recreates exactly one output carrying the state token, or burns it in `Cerrar`.
@@ -145,7 +171,9 @@ These are the properties the protocol must never break. Each one is a test in
   member is not in `collected`. Nobody else can receive it, including the
   organizer.
 - **I7 — Everyone collects exactly once.** `collected` grows by exactly the payee
-  per round, so after `n` rounds it equals `members`.
+  per round, so after `n` rounds it equals `members`. The datum's own arithmetic
+  must agree: `round = length(collected) + 1` on every spend, so `round` and
+  `collected` can never tell different stories about who was already paid.
 - **I8 — The pot is conserved.** Value in equals value out: every lovelace that
   enters is either paid in an eventual round or returned once at `Cerrar`. The
   commission is the only deduction, it is computed from `commission_bps`, and it
@@ -156,6 +184,14 @@ These are the properties the protocol must never break. Each one is a test in
 - **I10 — Reordering is majority-approved and never rewrites the past.** A new
   `order` needs the organizer plus a strict majority of member signatures, must be
   a permutation of `members`, and cannot move a member who already collected.
+- **I11 — Every spend revalidates the state.** Before any redeemer logic, the
+  spend validator re-checks the whole datum shape described above. The pot is
+  guarded where the money is, not only where the token is minted: a state token
+  handed to the validator with an arbitrary datum (for instance `round: 3` with
+  an empty `collected`, which would pay a third turn and forget the first two)
+  is rejected by the same rules that create it. This is why the mint policy does
+  not have to name the script hash — which it could not do anyway, since the
+  validator is parameterised by the policy id.
 
 ## Phase 2 (not in the MVP)
 

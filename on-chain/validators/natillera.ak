@@ -52,22 +52,63 @@ pub type Redeemer {
 /// The rules of the Create transaction. They live here because the datum shape
 /// lives here; the minting policy calls this function, since minting the state
 /// token is the only moment a natillera comes into existence.
+///
+/// Creation is the spend shape plus "nothing has happened yet", so it delegates
+/// to `state_datum_is_valid` instead of restating the rules and drifting from
+/// them.
 pub fn creation_is_valid(datum: Natillera) -> Bool {
-  let member_count = list.length(datum.members)
-  member_count >= 3
-    // A duplicate roster entry would let one key collect twice and would break
-    // I3/I7, so the roster must be a set.
-    && list.unique(datum.members) == datum.members
-    // A zero contribution can never fill a round; I4 needs a positive amount.
-    && datum.contribution > 0
-    && datum.commission_bps >= 0
-    // I8: the commission is bounded.
-    && datum.commission_bps <= max_commission_bps
-    // I10: the initial turn order covers every member exactly once.
-    && is_permutation(datum.order, datum.members)
+  state_datum_is_valid(datum, True)
+    // The natillera starts in round 1 with no history.
     && datum.round == 1
     && list.is_empty(datum.collected)
     && list.is_empty(datum.contributed)
+}
+
+/// The shape rules that must hold on *every* spend, not only at creation.
+///
+/// The mint policy checks them once, but the datum can also arrive at this
+/// address by an ordinary key spend of a token that was minted elsewhere: the
+/// policy cannot name this script's hash (that would be a fixed-point equation,
+/// since this validator is parameterised by the policy id), so nothing on the
+/// mint side sees such a transfer. Revalidating the whole shape here, before any
+/// redeemer logic, is what keeps a forged datum from moving money.
+///
+/// `live` is `True` for every redeemer that keeps the natillera running. Only
+/// `Cerrar` may see a finished roster; while live there must be a turn left.
+pub fn state_datum_is_valid(datum: Natillera, live: Bool) -> Bool {
+  let member_count = list.length(datum.members)
+  let collected_count = list.length(datum.collected)
+  member_count >= 3
+    // A duplicate roster entry would let one key collect twice (I3/I7).
+    && list.unique(datum.members) == datum.members
+    // I10: the turn order covers every member exactly once.
+    && is_permutation(datum.order, datum.members)
+    // I4: a zero contribution can never fill a round.
+    && datum.contribution > 0
+    && datum.commission_bps >= 0
+    // I8: the commission is bounded on every spend, not just at creation.
+    && datum.commission_bps <= max_commission_bps
+    // I7: the round is exactly one past the collected turns, so `round` and
+    // `collected` can never disagree about who was already paid.
+    && datum.round == collected_count + 1
+    // I7: a live natillera is in an open round; `Cerrar` reads round = n + 1.
+    && datum.round >= 1
+    && datum.round <= member_count + 1
+    // I6/I7: both histories are duplicate-free subsets of the roster.
+    && is_member_set(datum.collected, datum.members)
+    && is_member_set(datum.contributed, datum.members)
+    // While live, at least one turn is still to be paid.
+    && (!live || collected_count < member_count)
+}
+
+/// `who` holds only members of `members`, each at most once.
+fn is_member_set(
+  who: List<VerificationKeyHash>,
+  members: List<VerificationKeyHash>,
+) -> Bool {
+  list.unique(who) == who && list.all(who, fn(member) {
+    list.has(members, member)
+  })
 }
 
 validator natillera(state_token: PolicyId) {
@@ -84,6 +125,12 @@ validator natillera(state_token: PolicyId) {
     expect True = carries_state_token(state_input.output.value, state_token)
     let state_address = state_input.output.address
     let pot = lovelace_of(state_input.output.value)
+    // I11: the mint policy validates the datum once, at birth, but a state
+    // token minted elsewhere can be handed to this address by an ordinary key
+    // spend that no validator sees. So the whole shape is revalidated on every
+    // spend, before any redeemer logic, and only `Cerrar` may see a finished
+    // roster. A datum that does not describe a natillera moves no money.
+    expect True = state_datum_is_valid(current, redeemer != Cerrar)
     when redeemer is {
       Aportar -> {
         let (next_output, next) =
@@ -300,6 +347,9 @@ const carol: VerificationKeyHash =
 
 const dave: VerificationKeyHash =
   #"05050505050505050505050505050505050505050505050505050505"
+
+const eve: VerificationKeyHash =
+  #"06060606060606060606060606060606060606060606060606060606"
 
 const state_policy: PolicyId =
   #"ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -593,26 +643,29 @@ test i06_only_the_turn_collects_fail() fail {
 }
 
 test i06_a_collected_member_cannot_collect_again_fail() fail {
-  // Round 2 must go to bob, but alice (already collected) is paid again.
+  // The record has already paid bob, but round 2 is bob's turn again. The
+  // transaction is otherwise the honest collect for bob (correct payee, correct
+  // payout, correct change), so the `!list.has(collected, payee)` guard is the
+  // only reason it must fail.
   let current =
     Natillera {
       ..base_datum(),
       round: 2,
       contributed: [alice, bob, carol],
-      collected: [alice],
+      collected: [bob],
     }
   let next =
     Natillera {
       ..current,
       round: 3,
-      collected: [alice, alice],
+      collected: [bob, bob],
       contributed: [],
     }
   let tx =
     mock_tx(
       [state_input_with(current, 35_000_000)],
-      [pubkey_output(alice, 30_000_000), state_output_with(next, 5_000_000)],
-      [alice],
+      [pubkey_output(bob, 30_000_000), state_output_with(next, 5_000_000)],
+      [bob],
     )
   run(current, Cobrar, tx)
 }
@@ -904,3 +957,329 @@ test close_must_pay_the_whole_pot_to_the_organizer_fail() fail {
     }
   run(current, Cerrar, tx)
 }
+
+// --- I11: every spend revalidates the datum's shape -------------------------
+// The witnesses below were all live under the previous validator: the mint
+// policy checked the datum once, at birth, but the spend side only enforced
+// continuity, so a crafted datum handed to this address could drain the pot.
+// The shape check runs before any redeemer logic, so each test fails for that
+// reason and not because a payout or a signature was forgotten.
+
+/// An otherwise-honest `Aportar` for `current`: alice pays one contribution.
+fn aportar_tx(current: Natillera) -> Transaction {
+  let next =
+    Natillera { ..current, contributed: list.push(current.contributed, alice) }
+  mock_tx(
+    [state_input_with(current, 5_000_000)],
+    [state_output_with(next, 5_000_000 + current.contribution)],
+    [alice],
+  )
+}
+
+/// The member whose turn `current.round` points at, or alice when a crafted
+/// datum puts the round outside `order`.
+fn turn_payee(current: Natillera) -> VerificationKeyHash {
+  when list.at(current.order, current.round - 1) is {
+    Some(payee) -> payee
+    None -> alice
+  }
+}
+
+/// An otherwise-honest `Cobrar` for `current`: the turn is paid its full pot and
+/// the change stays locked.
+fn cobrar_tx(current: Natillera) -> Transaction {
+  let payee = turn_payee(current)
+  let member_count = list.length(current.members)
+  let fee =
+    commission(current.contribution, member_count, current.commission_bps)
+  let payout = current.contribution * member_count - fee
+  let raw_change = 35_000_000 - payout - fee
+  let change = if raw_change < 0 {
+    0
+  } else {
+    raw_change
+  }
+  let next =
+    Natillera {
+      ..current,
+      round: current.round + 1,
+      collected: list.push(current.collected, payee),
+      contributed: [],
+    }
+  mock_tx(
+    [state_input_with(current, 35_000_000)],
+    [pubkey_output(payee, payout), state_output_with(next, change)],
+    [payee],
+  )
+}
+
+/// An otherwise-honest `Reordenar` that keeps the current order and moves no
+/// money, signed by the organizer plus two members.
+fn reordenar_tx(current: Natillera) -> Transaction {
+  mock_tx(
+    [state_input_with(current, 5_000_000)],
+    [state_output_with(current, 5_000_000)],
+    [organizer_key, alice, bob],
+  )
+}
+
+/// An otherwise-honest `Cerrar`: burns the token and returns the pot.
+fn cerrar_tx(current: Natillera) -> Transaction {
+  Transaction {
+    ..mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [pubkey_output(organizer_key, 5_000_000)],
+      [organizer_key],
+    ),
+    mint: from_asset(state_policy, state_token_name, -1),
+  }
+}
+
+fn datum_with_duplicate_member() -> Natillera {
+  Natillera {
+    ..base_datum(),
+    members: [alice, bob, alice],
+    order: [alice, bob, alice],
+  }
+}
+
+fn datum_with_order_not_a_permutation() -> Natillera {
+  Natillera { ..base_datum(), order: [alice, bob, bob] }
+}
+
+fn datum_with_zero_contribution() -> Natillera {
+  Natillera { ..base_datum(), contribution: 0 }
+}
+
+// --- The drain: `round` must equal length(collected) + 1 ---------------------
+
+test i11_forged_round_cannot_contribute_fail() fail {
+  // Live state claiming round 3 with an empty `collected`. Every other field is
+  // coherent, so under the old validator this `Aportar` was accepted.
+  let current = Natillera { ..base_datum(), round: 3, collected: [] }
+  run(current, Aportar, aportar_tx(current))
+}
+
+test i11_forged_round_cannot_drain_the_pot_fail() fail {
+  // The full witness: round 3 with `collected: []` on a 35 ADA pot. `Cobrar`
+  // pays carol (order[2]) 30 ADA, alice and bob are never repaid, and `Cerrar`
+  // then returns the residue to the organizer.
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 3,
+      collected: [],
+      contributed: [alice, bob, carol],
+    }
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+test i11_forged_round_cannot_close_fail() fail {
+  // The same forged state one step later: the token burns and the residue goes
+  // to the organizer, so nothing could ever re-check the datum.
+  let current =
+    Natillera { ..base_datum(), round: 4, collected: [], contributed: [] }
+  run(current, Cerrar, cerrar_tx(current))
+}
+
+test i11_round_too_high_for_collected_fails() fail {
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 3,
+      collected: [alice],
+      contributed: [alice, bob, carol],
+    }
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+test i11_round_too_low_for_collected_fails() fail {
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 2,
+      collected: [],
+      contributed: [alice, bob, carol],
+    }
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+// --- The commission cap holds on the spend side too --------------------------
+
+test i11_commission_above_the_cap_cannot_be_collected_fail() fail {
+  // The transaction is otherwise the honest collect at 9000 bps: alice gets her
+  // 3 ADA payout, the organizer gets 27 ADA, and the 5 ADA change stays locked.
+  // Under the old validator it was accepted, because only creation checked the
+  // 10% cap.
+  let current =
+    Natillera {
+      ..base_datum(),
+      commission_bps: 9000,
+      contributed: [alice, bob, carol],
+    }
+  let next =
+    Natillera { ..current, round: 2, collected: [alice], contributed: [] }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 35_000_000)],
+      [
+        pubkey_output(alice, 3_000_000),
+        pubkey_output(organizer_key, 27_000_000),
+        state_output_with(next, 5_000_000),
+      ],
+      [alice],
+    )
+  run(current, Cobrar, tx)
+}
+
+// --- A malformed datum is rejected on every redeemer path --------------------
+
+test i11_duplicate_member_cannot_contribute_fail() fail {
+  let current = datum_with_duplicate_member()
+  run(current, Aportar, aportar_tx(current))
+}
+
+test i11_duplicate_member_cannot_collect_fail() fail {
+  let current = datum_with_duplicate_member()
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+test i11_duplicate_member_cannot_reorder_fail() fail {
+  let current = datum_with_duplicate_member()
+  run(current, Reordenar { order: current.order }, reordenar_tx(current))
+}
+
+test i11_duplicate_member_cannot_close_fail() fail {
+  let current =
+    Natillera {
+      ..datum_with_duplicate_member(),
+      round: 4,
+      collected: [alice, bob, alice],
+    }
+  run(current, Cerrar, cerrar_tx(current))
+}
+
+test i11_order_not_a_permutation_cannot_contribute_fail() fail {
+  let current = datum_with_order_not_a_permutation()
+  run(current, Aportar, aportar_tx(current))
+}
+
+test i11_order_not_a_permutation_cannot_collect_fail() fail {
+  let current = datum_with_order_not_a_permutation()
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+test i11_order_not_a_permutation_cannot_reorder_fail() fail {
+  let current = datum_with_order_not_a_permutation()
+  run(current, Reordenar { order: current.order }, reordenar_tx(current))
+}
+
+test i11_order_not_a_permutation_cannot_close_fail() fail {
+  let current =
+    Natillera {
+      ..datum_with_order_not_a_permutation(),
+      round: 4,
+      collected: [alice, bob, carol],
+    }
+  run(current, Cerrar, cerrar_tx(current))
+}
+
+test i11_zero_contribution_cannot_contribute_fail() fail {
+  let current = datum_with_zero_contribution()
+  run(current, Aportar, aportar_tx(current))
+}
+
+test i11_zero_contribution_cannot_collect_fail() fail {
+  let current = datum_with_zero_contribution()
+  run(current, Cobrar, cobrar_tx(current))
+}
+
+test i11_zero_contribution_cannot_reorder_fail() fail {
+  // Reordering moves no money, so only the shape check stops a zero
+  // contribution from sitting in the state.
+  let current = datum_with_zero_contribution()
+  run(current, Reordenar { order: current.order }, reordenar_tx(current))
+}
+
+test i11_zero_contribution_cannot_close_fail() fail {
+  let current =
+    Natillera {
+      ..datum_with_zero_contribution(),
+      round: 4,
+      collected: [alice, bob, carol],
+    }
+  run(current, Cerrar, cerrar_tx(current))
+}
+
+// --- I10: the majority boundary, even and odd --------------------------------
+
+fn datum_with_four_members() -> Natillera {
+  Natillera {
+    ..base_datum(),
+    members: [alice, bob, carol, dave],
+    order: [alice, bob, carol, dave],
+  }
+}
+
+fn datum_with_five_members() -> Natillera {
+  Natillera {
+    ..datum_with_four_members(),
+    members: [alice, bob, carol, dave, eve],
+    order: [alice, bob, carol, dave, eve],
+  }
+}
+
+test i10_two_of_four_members_is_not_a_majority_fail() fail {
+  // 2 * 2 = 4 is not > 4: exactly half is not a majority.
+  let current = datum_with_four_members()
+  let new_order = [bob, alice, carol, dave]
+  let next = Natillera { ..current, order: new_order }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [state_output_with(next, 5_000_000)],
+      [organizer_key, alice, bob],
+    )
+  run(current, Reordenar { order: new_order }, tx)
+}
+
+test i10_three_of_four_members_accepts() {
+  let current = datum_with_four_members()
+  let new_order = [bob, alice, carol, dave]
+  let next = Natillera { ..current, order: new_order }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [state_output_with(next, 5_000_000)],
+      [organizer_key, alice, bob, carol],
+    )
+  run(current, Reordenar { order: new_order }, tx)
+}
+
+test i10_two_of_five_members_is_not_a_majority_fail() fail {
+  // 2 * 2 = 4 is not > 5.
+  let current = datum_with_five_members()
+  let new_order = [bob, alice, carol, dave, eve]
+  let next = Natillera { ..current, order: new_order }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [state_output_with(next, 5_000_000)],
+      [organizer_key, alice, bob],
+    )
+  run(current, Reordenar { order: new_order }, tx)
+}
+
+test i10_three_of_five_members_accepts() {
+  let current = datum_with_five_members()
+  let new_order = [bob, alice, carol, dave, eve]
+  let next = Natillera { ..current, order: new_order }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [state_output_with(next, 5_000_000)],
+      [organizer_key, alice, bob, carol],
+    )
+  run(current, Reordenar { order: new_order }, tx)
+}
+

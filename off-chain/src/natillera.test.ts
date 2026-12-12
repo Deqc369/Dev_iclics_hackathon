@@ -38,6 +38,7 @@ import {
   sha256,
   STATE_RENT_BUFFER,
   STATE_TOKEN_ACTION_INDEX,
+  settingsReferencePart,
   STATE_TOKEN_NAME,
   STATE_TOKEN_NAME_HEX,
   validateCancel,
@@ -1086,11 +1087,11 @@ describe("natillera state token unit", () => {
   it.runIf(bundled)("derives one unit from the seed that parameterises the policy", () => {
     const scripts = offlineContract().getScripts();
     expect(scripts.policyId).toMatch(/^[0-9a-f]{56}$/);
-    // M6: the v2 asset name carries the version, so a v2 natillera is never
-    // confused with a v1 one.
-    expect(STATE_TOKEN_NAME).toBe("natillera2");
-    expect(STATE_TOKEN_NAME_HEX).toBe("6e6174696c6c65726132");
-    expect(scripts.stateTokenUnit).toBe(scripts.policyId + "6e6174696c6c65726132");
+    // M6: the v3 asset name carries the version, so a v3 natillera is never
+    // confused with a v2 one.
+    expect(STATE_TOKEN_NAME).toBe("natillera3");
+    expect(STATE_TOKEN_NAME_HEX).toBe("6e6174696c6c65726133");
+    expect(scripts.stateTokenUnit).toBe(scripts.policyId + "6e6174696c6c65726133");
     expect(scripts.stateAddress.startsWith("addr_test")).toBe(true);
   });
 
@@ -1104,5 +1105,77 @@ describe("natillera state token unit", () => {
     }).getScripts();
     expect(b.policyId).not.toBe(a.policyId);
     expect(b.stateAddress).not.toBe(a.stateAddress);
+  });
+});
+
+// v3: the natillera consumes the contracts-library Settings protocol. The
+// Settings script hash is a *validator parameter* (exactly as it is for the
+// generated gift card), so a different Settings instance is a different
+// natillera script, hence a different state address.
+describe("contracts-library Settings gate (v3)", () => {
+  const AUTH = "01".repeat(28);
+  const DEPLOYMENT = {
+    seedUtxo: { txHash: "aa".repeat(32), outputIndex: 0 },
+    authKeyHash: AUTH,
+    applyDelay: 0,
+  };
+  const OTHER_DEPLOYMENT = {
+    seedUtxo: { txHash: "bb".repeat(32), outputIndex: 3 },
+    authKeyHash: AUTH,
+    applyDelay: 0,
+  };
+
+  function withSettings(utxos: UTxO[] = [], deployment = DEPLOYMENT): NatilleraContract {
+    return new NatilleraContract({
+      provider: fakeProvider(utxos),
+      wallet: undefined as never,
+      network: "preview",
+      seed: SEED,
+      settings: { deployment },
+    });
+  }
+
+  it.runIf(bundled)("refuses to collect without a Settings reference", async () => {
+    // Fail closed: without the instance there is no `pause_protocol` to read, so
+    // the transaction the validator would reject is never built. This is the
+    // sentence the CLI prints.
+    await expect(offlineContract().collect()).rejects.toThrow(
+      "This natillera needs the contracts-library Settings reference: pass `settings`",
+    );
+  });
+
+  it.runIf(bundled)("refuses to collect when the Settings UTxO cannot be found", async () => {
+    await expect(withSettings([]).collect()).rejects.toThrow("Settings UTxO");
+  });
+
+  it.runIf(bundled)("parameterises the state address with the Settings script hash", () => {
+    const a = withSettings().getScripts();
+    const b = withSettings([], OTHER_DEPLOYMENT).getScripts();
+    expect(a.settingsPolicyId).toMatch(/^[0-9a-f]{56}$/);
+    expect(b.settingsPolicyId).not.toBe(a.settingsPolicyId);
+    expect(b.stateAddress).not.toBe(a.stateAddress);
+  });
+
+  it("builds the Settings UTxO as a reference input, never as a spend", () => {
+    // The validator reads the Settings datum from `reference_inputs`; a part of
+    // any other kind would either spend the instance or leave the read empty
+    // (and `Cobrar` fails closed on an empty read).
+    const utxo: UTxO = {
+      input: { txHash: "cc".repeat(32), outputIndex: 2 },
+      output: {
+        address: "addr_test1vzpwq95z3xyum8vqndgdd9mdnmafh3djcxnc6jemlgdmswcve6tkw",
+        amount: [
+          { unit: "lovelace", quantity: "2000000" },
+          { unit: "dd".repeat(28) + "73657474696e6773", quantity: "1" },
+        ],
+        plutusData: "d8799f80d8799fd8799f80ffffffff",
+      },
+    };
+    const part = settingsReferencePart(utxo) as {
+      kind?: string;
+      utxo?: { input: { txHash: string; outputIndex: number } };
+    };
+    expect(part.kind).toBe("referenceInput");
+    expect(part.utxo?.input).toEqual({ txHash: "cc".repeat(32), outputIndex: 2 });
   });
 });

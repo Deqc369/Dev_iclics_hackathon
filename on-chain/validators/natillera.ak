@@ -5,24 +5,36 @@ use aiken/primitive/bytearray
 use cardano/address
 use cardano/address.{Address}
 use cardano/assets.{
-  Assets, PolicyId, add, from_asset, from_lovelace, lovelace_of,
+  AssetName, Assets, PolicyId, add, from_asset, from_lovelace, lovelace_of,
 }
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, find_input,
   placeholder,
 }
-use helpers.{mock_output_reference}
+use helpers.{
+  mock_output_reference, mock_settings_input, test_settings_policy,
+  test_settings_token_name, with_settings,
+}
 use natillera_helpers.{
   carries_state_token, commission, is_permutation, max_commission_bps,
   pays_exactly, state_outputs, state_token_delta_is, state_token_name,
 }
+use protocol_settings
 
-// The natillera spend validator, version 2. One UTxO holds the whole state of
+// The natillera spend validator, version 3. One UTxO holds the whole state of
 // the club: the roster, the turn order, the round, who paid and who collected.
 // The state token (minted once by `state_token`) marks that UTxO and makes it
 // unique, so every rule below has a single, auditable subject.
 //
-// Version 2 closes four audit findings on top of the v1 rules:
+// Version 3 adds one rule to v2: **`Cobrar` reads the contracts-library
+// `Settings` protocol and refuses to pay the pot while `pause_protocol` is
+// `True`**. The Settings UTxO arrives as a reference input and must hold the
+// settings NFT under the policy this validator is parameterised by; a missing
+// or foreign reference input fails closed. A pause gates the payout only:
+// `Aportar`, `Reordenar`, `Cerrar` and `Cancelar` are unaffected, so a pause can
+// never trap money.
+//
+// Version 2 closed four audit findings on top of the v1 rules:
 //
 //   • C1 — a `deadline` (POSIX ms) and a new `Cancelar` redeemer. A member who
 //     stops paying can no longer deadlock the pot: once the round's deadline has
@@ -264,7 +276,12 @@ pub fn compute_order(
   })
 }
 
-validator natillera(state_token: PolicyId, seed: OutputReference) {
+validator natillera(
+  state_token: PolicyId,
+  seed: OutputReference,
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
+) {
   spend(
     datum: Option<Natillera>,
     redeemer: Redeemer,
@@ -292,6 +309,16 @@ validator natillera(state_token: PolicyId, seed: OutputReference) {
         contribute(current, next, tx, next_output, pot, commitment, seed)
       }
       Cobrar -> {
+        // v3: the contracts-library Settings gate. `read` resolves the datum of
+        // the reference input holding the settings NFT under `settings_policy`
+        // (`test_settings_*` in tests). It fails closed when that reference
+        // input is missing, when it is not the settings UTxO, or when its datum
+        // is malformed -- so the pot only moves on positive evidence that the
+        // protocol is live. Both parameters come from the compiled script, never
+        // from a datum or a redeemer, so a caller cannot choose its own Settings.
+        let settings =
+          protocol_settings.read(tx, settings_policy, settings_token_name)
+        expect True = !settings.pause_protocol
         let (next_output, next) =
           expect_continuing_state(tx.outputs, state_address, state_token)
         collect(current, next, tx, next_output, pot)
@@ -773,7 +800,16 @@ fn mock_tx(
   outputs: List<Output>,
   signers: List<VerificationKeyHash>,
 ) -> Transaction {
-  Transaction { ..placeholder, inputs, outputs, extra_signatories: signers }
+  Transaction {
+    ..placeholder,
+    inputs,
+    outputs,
+    extra_signatories: signers,
+    // v3: every fixture carries a live Settings reference input by default, as
+    // an honest `Cobrar` must. Use `with_settings(tx, True)` for the paused case
+    // and `reference_inputs: []` for the missing one.
+    reference_inputs: [mock_settings_input(False)],
+  }
 }
 
 fn run(
@@ -784,6 +820,8 @@ fn run(
   natillera.spend(
     state_policy,
     seed(),
+    test_settings_policy,
+    test_settings_token_name,
     Some(current),
     redeemer,
     mock_output_reference(0),
@@ -1017,6 +1055,54 @@ test collect_pays_the_turn_and_advances_the_round() {
   pays_exactly(tx.outputs, alice, 30_000_000)
     && lovelace_of(state_output_with(next, 20_000_000).value) == 20_000_000
     && run(current, Cobrar, tx)
+}
+
+// --- Settings (contracts-library) : a pause gates the payout only ------------
+
+test settings_a_paused_protocol_cannot_collect_fail() fail {
+  // The pot is not paid out while the Settings UTxO says pause_protocol = True.
+  // The transaction below is otherwise an honest `Cobrar`.
+  let current = round_one_complete()
+  run(current, Cobrar, with_settings(cobrar_tx(current), True))
+}
+
+test settings_collect_without_a_settings_reference_fails_fail() fail {
+  // Fail closed: no reference input at the Settings address means no evidence
+  // that the protocol is live, so the pot does not move.
+  let current = round_one_complete()
+  let tx = Transaction { ..cobrar_tx(current), reference_inputs: [] }
+  run(current, Cobrar, tx)
+}
+
+test settings_a_reference_input_that_is_not_the_settings_utxo_fails_fail() fail {
+  // A reference input at some other address is not a Settings read: only a UTxO
+  // holding the settings NFT under the parameterised policy counts.
+  let current = round_one_complete()
+  let decoy =
+    Input {
+      output_reference: mock_output_reference(8),
+      output: state_output_with(current, 2_000_000),
+    }
+  run(current, Cobrar, Transaction { ..cobrar_tx(current), reference_inputs: [decoy] })
+}
+
+test settings_a_pause_does_not_block_a_contribution() {
+  // A pause stops the payout, never the money coming in: a member that cannot
+  // pay because of a pause would be the trap the pause exists to avoid.
+  let current = base_datum()
+  let next =
+    Natillera {
+      ..current,
+      contributed: [alice],
+      commitments: [(alice, c_alice)],
+    }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 5_000_000)],
+      [state_output_with(next, 5_000_000 + contribution + bond)],
+      [alice],
+    )
+  run(current, Aportar { commitment: c_alice }, with_settings(tx, True))
 }
 
 test c01_collect_advances_the_deadline_by_one_round_duration_fail() fail {

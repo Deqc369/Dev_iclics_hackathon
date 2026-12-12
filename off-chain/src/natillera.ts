@@ -10,6 +10,7 @@ import {
   output,
   outputReference,
   pubKeyAddress,
+  referenceInput,
   resolveScriptHash,
   serializeAddressObj,
   spend,
@@ -19,14 +20,18 @@ import {
   type UTxO,
   validity,
 } from "@meshsdk/core";
+import { SETTINGS_TOKEN_NAME } from "@contracts-library/meshjs";
 
 import {
   type Blueprint,
   bundledBlueprint,
+  findSettingsUtxo,
   findValidator,
   type GiftCardProvider,
   LANGUAGE_VERSION,
+  type SettingsRef,
 } from "./contract.js";
+import { type SettingsDeployment, settingsRefFor } from "./settings.js";
 
 // Core, framework-agnostic bindings for the natillera protocol (see
 // ../spec/natillera.md). This module has no Node-only dependencies (no `fs`),
@@ -55,7 +60,7 @@ import {
 export const NATILLERA_LANGUAGE_VERSION = LANGUAGE_VERSION;
 
 /** Asset name of the state token (fixed on chain in `natillera_helpers`). */
-export const STATE_TOKEN_NAME = "natillera2";
+export const STATE_TOKEN_NAME = "natillera3";
 
 /** `state_token_name` as the hex asset name Mesh uses in a unit. */
 export const STATE_TOKEN_NAME_HEX = stringToHex(STATE_TOKEN_NAME);
@@ -179,7 +184,92 @@ export type NatilleraScripts = {
   natilleraScript: string;
   /** The address of the single state UTxO. */
   stateAddress: string;
+  /**
+   * v3: the contracts-library Settings script hash this natillera is bound to.
+   * It is the second parameter of the spend validator (after the state-token
+   * policy id), so a different Settings instance is a different state address.
+   */
+  settingsPolicyId: string;
 };
+
+/**
+ * The Settings NFT policy the validator is parameterised with when no instance
+ * is configured. It is 28 zero bytes: no token can ever exist under it, so a
+ * natillera built on it would be uncollectable -- which is why every flow
+ * refuses instead (see `requireSettings`).
+ */
+export const NO_SETTINGS_POLICY_ID = "00".repeat(28);
+
+/**
+ * v3: the contracts-library Settings instance this natillera reads
+ * `pause_protocol` from. Either the deployment saved by `settings-init` (from
+ * ./settings.ts, the same shape the gift card uses) or the bare script hash and
+ * UTxO of an instance.
+ */
+export type NatilleraSettingsInput = {
+  /** The deployment from `settings.json`; its script hash is a script parameter. */
+  deployment?: SettingsDeployment;
+  /** The Settings NFT policy id, when the deployment is not at hand. */
+  policyId?: string;
+  /** The Settings NFT asset name (hex). Defaults to the library's `settings`. */
+  tokenName?: string;
+  /** The Settings script address, when the deployment is not at hand. */
+  address?: string;
+  /** The Settings UTxO to read. Looked up on chain when omitted. */
+  utxo?: UTxO;
+};
+
+/** What a resolved Settings input gives the builder. */
+export type ResolvedSettings = {
+  ref: SettingsRef;
+  utxo?: UTxO;
+};
+
+/**
+ * Resolve `NatilleraSettingsInput` to the reference the script is parameterised
+ * by and the UTxO `Cobrar` reads. `null` when nothing is configured: the
+ * contract then describes no usable natillera and every flow refuses.
+ */
+export function resolveSettings(
+  input: NatilleraSettingsInput | undefined,
+  networkId: 0 | 1,
+): ResolvedSettings | null {
+  if (input === undefined) return null;
+  if (input.deployment !== undefined) {
+    return { ref: settingsRefFor(input.deployment, networkId), utxo: input.utxo };
+  }
+  const policyId = input.policyId;
+  if (policyId === undefined || !/^[0-9a-fA-F]{56}$/.test(policyId)) {
+    throw new Error(
+      "`settings` needs either a `deployment` (from settings.json) or a 56-hex-character " +
+        "`policyId`; got " +
+        (policyId === undefined ? "neither" : `policyId "${policyId}"`) +
+        ".",
+    );
+  }
+  const tokenName = input.tokenName ?? SETTINGS_TOKEN_NAME;
+  const address = input.address;
+  if (address === undefined && input.utxo === undefined) {
+    throw new Error(
+      "`settings` needs an `address` or a `utxo`: without one there is nowhere to look " +
+        "for the Settings UTxO that `Cobrar` reads pause_protocol from.",
+    );
+  }
+  return {
+    ref: { policyId: policyId.toLowerCase(), tokenName, address: address ?? "" },
+    utxo: input.utxo,
+  };
+}
+
+/**
+ * The Settings UTxO as a **reference input**: read without spending it. The
+ * validator resolves it with `protocol_settings.read`, which only looks at
+ * `reference_inputs`, so any other part kind would leave the read empty and
+ * `Cobrar` would fail closed.
+ */
+export function settingsReferencePart(utxo: UTxO) {
+  return referenceInput({ utxo, label: "settings" });
+}
 
 // ------------------------------ ENCODING -------------------------------------
 // The "JSON" Plutus-data form (the detailed schema): constructors are
@@ -1176,6 +1266,14 @@ export type NatilleraContractInput = {
    * what makes `create` and every later flow talk about the same natillera.
    */
   seed: SeedUtxo;
+  /**
+   * v3: the contracts-library Settings instance whose `pause_protocol` gates the
+   * payout. **Required to build anything**: it is a script parameter, so without
+   * it the state address is unknown and every flow refuses with a sentence
+   * naming what is missing (see `requireSettings`). The generated gift card is
+   * bound to the same instance (see ./settings.ts).
+   */
+  settings?: NatilleraSettingsInput;
 };
 
 export type CreateNatilleraParams = {
@@ -1226,6 +1324,7 @@ export class NatilleraContract {
   private readonly seed: SeedUtxo;
   private readonly builder: TxBuilder;
   private readonly scripts: NatilleraScripts;
+  private readonly settings: ResolvedSettings | null;
 
   constructor(input: NatilleraContractInput) {
     this.provider = input.provider;
@@ -1233,10 +1332,13 @@ export class NatilleraContract {
     this.network = input.network;
     this.seed = input.seed;
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.settings = resolveSettings(input.settings, this.networkId());
     // The seed is the only parameter of the mint policy; the policy id is then
-    // the first parameter of the spend validator, and the seed UTxO the second
-    // (C2: the draw mixes it into every sort key). Both are derived here so
-    // every flow addresses the same two scripts and the same state UTxO.
+    // the first parameter of the spend validator, the seed UTxO the second
+    // (C2: the draw mixes it into every sort key), and the Settings instance the
+    // third and fourth (v3: `Cobrar` reads pause_protocol from it). They are
+    // derived here so every flow addresses the same two scripts and the same
+    // state UTxO.
     const validators = getBundledNatilleraValidators();
     const seedReference = outputReference(input.seed.txHash, input.seed.outputIndex);
     const stateTokenScript = applyParamsToScript(
@@ -1247,7 +1349,12 @@ export class NatilleraContract {
     const policyId = resolveScriptHash(stateTokenScript, NATILLERA_LANGUAGE_VERSION);
     const natilleraScript = applyParamsToScript(
       validators.natillera,
-      [{ bytes: policyId }, seedReference],
+      [
+        { bytes: policyId },
+        seedReference,
+        { bytes: this.settings?.ref.policyId ?? NO_SETTINGS_POLICY_ID },
+        { bytes: this.settings?.ref.tokenName ?? SETTINGS_TOKEN_NAME },
+      ],
       "JSON",
     );
     this.scripts = {
@@ -1259,12 +1366,57 @@ export class NatilleraContract {
         code: natilleraScript,
         version: NATILLERA_LANGUAGE_VERSION,
       }),
+      settingsPolicyId: this.settings?.ref.policyId ?? NO_SETTINGS_POLICY_ID,
     };
   }
 
   /** The parameterised scripts, policy id and state address (pure). */
   getScripts(): NatilleraScripts {
     return this.scripts;
+  }
+
+  /**
+   * v3: the Settings instance this contract reads, or the sentence that says
+   * what is missing. Everything that touches the natillera calls it, because the
+   * state address is derived from the Settings script hash: building without it
+   * would address a natillera nobody can collect from.
+   */
+  private requireSettings(): ResolvedSettings {
+    const settings = this.settings;
+    if (settings === null) {
+      throw new Error(
+        "This natillera needs the contracts-library Settings reference: pass `settings` " +
+          "(the deployment saved by `just -f off-chain/Justfile settings-init`, or its " +
+          "policy id and UTxO) to NatilleraContract. The Settings script hash is a " +
+          "parameter of the natillera validator, so without it neither the state " +
+          "address nor the `pause_protocol` that gates `Cobrar` exists.",
+      );
+    }
+    return settings;
+  }
+
+  /**
+   * v3: the Settings UTxO `Cobrar` reads, as a reference input. Uses the one the
+   * caller supplied, else looks it up at the instance's address. Throws when it
+   * is not on chain: `Cobrar` fails closed, and building it anyway would only
+   * produce a rejected transaction.
+   */
+  private async settingsUtxo(settings: ResolvedSettings): Promise<UTxO> {
+    if (settings.utxo !== undefined) return settings.utxo;
+    if (settings.ref.address === "") {
+      throw new Error(
+        "No Settings UTxO to read: pass `settings.utxo` (or a `settings.address`) so " +
+          "`Cobrar` can read pause_protocol from it.",
+      );
+    }
+    const utxo = await findSettingsUtxo(this.provider, settings.ref);
+    if (utxo === undefined) {
+      throw new Error(
+        `Settings UTxO not found at ${settings.ref.address}. Launch it first ` +
+          "(`just -f off-chain/Justfile settings-init`) or pass `settings.utxo`.",
+      );
+    }
+    return utxo;
   }
 
   /** The network id addresses are built for (0 testnet, 1 mainnet). */

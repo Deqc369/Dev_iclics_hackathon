@@ -16,7 +16,7 @@ use cardano/transaction.{Output}
 /// here so the minting policy (parameterised only by the seed) and the spend
 /// validator (parameterised only by the policy id) agree without a third
 /// parameter. Also see `spec/natillera.md`, "Assets".
-pub const state_token_name: AssetName = "natillera2"
+pub const state_token_name: AssetName = "natillera3"
 
 /// Commission is expressed in basis points of the round pot (100% = 10000).
 pub const basis_points: Int = 10000

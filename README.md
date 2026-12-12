@@ -10,6 +10,16 @@ Built for the Cardano DevX Hackathon 2026 by this team.
 - Santiago Uribe Rengifo — [@Santyur19](https://github.com/Santyur19)
 - Daniel Esteban Quintero Castrillon — [@Deqc369](https://github.com/Deqc369)
 
+## See it first
+
+| | |
+|---|---|
+| **The recorded run** | [`docs/demo/index.html`](docs/demo/index.html) — six steps against preprod, scrubable; `recorrido.mp4` is the same as video |
+| **The audit** | [`docs/auditoria.md`](docs/auditoria.md) — what is broken, ranked, and what was deliberately not patched |
+| **Security** | [`SECURITY.md`](SECURITY.md) — what holds the money and what is known to be missing |
+| **The protocol** | [`spec/natillera.md`](spec/natillera.md) — actors, datum, redeemers, invariants I1–I15 |
+| **The pitch** | [`docs/pitch.pdf`](docs/pitch.pdf) |
+
 ## Architecture
 
 ```
@@ -251,6 +261,28 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 | [`docs/auditoria.md`](docs/auditoria.md) | The audit: what is broken, ranked, with the design for each fix and why two critical ones are deliberately not patched yet |
 | [`docs/demo/`](docs/demo/) | The recorded end-to-end run: `recorrido.mp4`, a stepped player, and what it does and does not prove |
 | [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
+
+## Publishing the frontend
+
+The repository has no `.env`, so a hosted build starts clean: the demo-signer guard does not fire and no secret ships in the bundle. Point the host at the `frontend/` directory.
+
+| Setting | Value |
+|---|---|
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| `VITE_CARDANO_NETWORK` | `preprod` |
+| `VITE_PROVIDER_URL` | `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0` |
+| `VITE_PROVIDER_KEY` | the resource key — **public once built**, so use a disposable read-only one |
+| `VITE_NATILLERA_SEED` | optional, prefills the state so the page opens with data |
+
+To build locally without touching `.env`, blank the variable for one command:
+
+```bash
+cd frontend && VITE_DEMO_MNEMONIC= npm run build
+```
+
+Removing the demo mnemonic only removes the demo signer button. Reading, the CIP-30 wallet, the rulebook, the alerts, the languages and the themes keep working, and the CLI is untouched because it uses `MNEMONIC`, a different variable.
 
 ## Deployed on preprod
 

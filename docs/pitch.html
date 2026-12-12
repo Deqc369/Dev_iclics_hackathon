@@ -516,16 +516,16 @@
   <div class="inventory">
     <div class="col">
       <div class="item">
-        <span class="count">73</span>
-        <span class="what"><b>Aiken checks</b> in the on-chain suite: 66 on the two natillera validators, 7 on the gift-card example. Invariants I1–I11 are asserted beside the code.</span>
+        <span class="count">111</span>
+        <span class="what"><b>Aiken checks</b> in the on-chain suite, 104 of them on the two natillera validators. Invariants I1–I15 are asserted beside the code, including the two that only the chain found.</span>
       </div>
       <div class="item">
-        <span class="count">55</span>
-        <span class="what"><b>Off-chain tests</b> across six suites: datum and redeemer encoding, commission arithmetic, create and reorder validation, provider selection, Settings and Submit API.</span>
+        <span class="count">154</span>
+        <span class="what"><b>Off-chain tests</b> across nine suites: datum and redeemer encoding against Mesh as the oracle, the draw vectors, the bookkeeping engine (late fees, amortization, liquidation), alerts, provider selection and the Submit API.</span>
       </div>
       <div class="item">
-        <span class="count">6</span>
-        <span class="what"><b>CLI recipes</b> for the natillera: status, create, contribute, collect, reorder, close. Each one refuses to build a transaction it knows is invalid, and says why.</span>
+        <span class="count">8</span>
+        <span class="what"><b>CLI recipes</b>: status, create, contribute, collect, reorder, close, cancel and alerts. Each one refuses to build a transaction it knows is invalid, and says why.</span>
       </div>
     </div>
     <div class="col">
@@ -538,15 +538,17 @@
         <span class="what"><b>CI pipeline</b> on Ubuntu that boots a real Yaci devnet and fails hard if the end-to-end round trip does not run. A green build is evidence, not a green checkmark.</span>
       </div>
       <div class="item">
-        <span class="count">11</span>
-        <span class="what"><b>Invariants</b> in the spec, written before the validators and updated with them. One state object, one-shot token, exact contributions, complete rounds, conserved pot.</span>
+        <span class="count">15</span>
+        <span class="what"><b>Invariants</b> in the spec: one state object, one-shot token, exact contributions, complete rounds, conserved pot, a draw nobody can steer, and a deadline that ends a stuck round instead of freezing the money.</span>
       </div>
     </div>
   </div>
 
+  <p class="note" style="margin:0 0 6mm">And an audit, in the repository: <b>17 findings ranked by severity</b>, fifteen closed with evidence — two of them with the defect proven on preprod first — and two accepted as deliberate decisions. Three of the defects fixed were found by the chain and by no test, which is why the deck can claim them.</p>
+
   <div class="phase2">
     <span class="label later">Phase 2, not shipped, said plainly</span>
-    <p style="margin:0">Emergency pause through ContractsLibrary Settings on <em>Cobrar</em>. Late payments and a late fee. Expulsion by member vote. Non-ADA contributions. These are designed and written in the spec, not in the code you would run today, and the deck will not blur the two.</p>
+    <p style="margin:0">Late payments and a late fee on chain. Expulsion by member vote. Non-ADA contributions. The bookkeeping engine computes late fees, amortization and the December liquidation today, but the contract does not enforce them; the deck will not blur the two.</p>
   </div>
 
   <div class="foot">

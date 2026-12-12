@@ -97,6 +97,36 @@ just build-off-chain
 just test-off-chain
 ```
 
+### Libro contable (bookkeeping engine)
+
+The rulebook configures late fees, monthly interest and the December profit
+sharing, and the chain knows about none of them. `off-chain/src/book.ts` is the
+engine that computes them: the late fee for a contribution (fixed per day or a
+percentage of the contribution, after the grace days, capped and with the cap
+returned), the amortization schedule of a loan (one row per month, interest on
+the outstanding balance, truncated, with a last row that absorbs the rounding
+remainder so the balance closes at exactly zero), how a payment splits in the
+rulebook's order — late fees, then interest, then capital — the December
+liquidation with the two allowed reparto rules (equal among those up to date, or
+proportional to savings), a member who leaves early (capital only, no utilities
+or interest, minus what they owe) and a per-member account statement, with text
+reports in Spanish.
+
+```bash
+just -f off-chain/Justfile libro   # projection of the December liquidation, from a small fixture
+```
+
+The liquidation asserts its own conservation: what the members are paid plus
+the cartera vencida the fund retains equals the fund exactly. What it
+deliberately does **not** do is build or submit a transaction — the chain does
+not know about any of this, so the engine never touches a wallet, a provider or
+`blueprint/plutus.json`. It is pure functions with no I/O, safe to import in the
+browser, and it fails closed: an impossible input (negative capital, a rate over
+100%, a term of zero, contributions that do not add up) throws a sentence that
+names the problem instead of returning a silent zero. Money is an integer number
+of minor units and percentages are integer basis points, so no value is ever held
+in a float and nothing rounds in the bank's favour.
+
 ## contracts-library (beta)
 
 The gift card is gated by a **Settings** instance from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library): while its `pause_protocol` flag is `true`, no gift card can be redeemed. The Settings validator ships precompiled in `@contracts-library/meshjs`, so it isn't in `blueprint/plutus.json`. Drive it from the off-chain component, launching Settings before creating any gift card:
@@ -175,6 +205,7 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 |---|---|
 | [`spec/natillera.md`](spec/natillera.md) | The protocol contract: actors, datum, validators, invariants I1–I11 |
 | [`docs/pitch.html`](docs/pitch.html) · [`.pdf`](docs/pitch.pdf) | The business deck |
+| [`docs/auditoria.md`](docs/auditoria.md) | The audit: what is broken, ranked, with the design for each fix and why two critical ones are deliberately not patched yet |
 | [`docs/demo/`](docs/demo/) | The recorded end-to-end run: `recorrido.mp4`, a stepped player, and what it does and does not prove |
 | [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
 

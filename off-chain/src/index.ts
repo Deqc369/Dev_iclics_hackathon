@@ -12,3 +12,7 @@ export * from "./settings.js";
 // Browser-safe: a Demeter Submit API submitter (uses fetch only). Backends wire
 // it up automatically when SUBMIT_API_URL / SUBMIT_API_KEY are set.
 export * from "./submitapi.js";
+// The bookkeeping engine: late fees, loan schedules, payment splits and the
+// December liquidation. Pure integer arithmetic with no I/O, so it is
+// browser-safe like the rest of the core.
+export * from "./book.js";

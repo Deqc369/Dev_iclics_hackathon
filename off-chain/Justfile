@@ -97,6 +97,14 @@ natillera-reorder order signers="": _install
 natillera-close: _install
     npx tsx src/cli-natillera.ts close
 
+# --- Libro contable (bookkeeping engine) — see ../README.md, "Libro contable" ----
+# The rulebook configures late fees, interest and the December reparto; this
+# prints them for a small fixture: one late fee, one loan schedule, one payment
+# split, the liquidation projection and a member's statement. Pure arithmetic in
+# src/book.ts — no chain, no wallet, no provider, no I/O.
+libro: _install
+    npx tsx src/libro-cli.ts
+
 # Live smoke flow: prove the Settings + gift-card round trip on whatever chain
 # loadEnv() resolves — a local devnet (INDEXER_URL) or a public network through
 # Demeter (DEMETER_API_KEY) — with no faucet. Reuses settings.json when it

@@ -127,6 +127,15 @@ just -f off-chain/Justfile smoke
 
 It builds its own gift card and needs only a funded wallet, never a devnet faucet, so the same command works against a local devnet or a public network.
 
+### Which Demeter resource you need
+
+A Blockfrost-compatible resource is the one that can fetch, so it is the one this project needs. Demeter ships it in two shapes and both work here:
+
+- **Current:** the dashboard gives an endpoint such as `https://cardano-preprod.blockfrost-m1.dmtr.host` plus a token. Put the endpoint in `DEMETER_URL` with `/api/v0` on the end, and the token in `DEMETER_API_KEY`; the key is sent as the `project_id` header.
+- **Older:** the token is the hostname itself, `https://<token>.cardano-<network>.blockfrost-m1.demeter.run/api/v0`. Leave `DEMETER_URL` empty and it is derived from the token.
+
+A **Submit API** resource is not a substitute: it broadcasts and cannot index. It goes in `SUBMIT_API_URL` + `SUBMIT_API_KEY`, and it is optional, because a Blockfrost-compatible resource submits too.
+
 ### If you have no Demeter key
 
 A Demeter Submit API resource can broadcast a transaction but cannot index UTxOs, so a Submit API key alone is not enough to build one. There are two ways in without one:
@@ -179,7 +188,10 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 | `INDEXER_URL` | `.env` | Set by a local devnet's `just dev`. Non-empty means "use the devnet and ignore Demeter" |
 | `YACI_ADMIN_URL` | `.env` | Set by the devnet. The faucet admin API used to fund wallets |
 | `SUBMIT_API_URL` | `.env` | Optional separate submitter (the resource base URL) |
+| `DEMETER_URL` | `.env` | The Blockfrost-compatible endpoint when Demeter gives you one (current resources authenticate with a header). Empty = derive it from the key, the older shape |
 | `DEMETER_API_KEY` | `.env` | **Secret.** Blockfrost-compatible key. Required for fetching and building on a public network |
+| `FETCHER` | `.env` | `koios` reads through Koios instead of Demeter |
+| `KOIOS_TOKEN` | `.env` | **Secret.** Free Koios token, used only when `FETCHER=koios` |
 | `SUBMIT_API_KEY` | `.env` | **Secret.** Key for the Submit API resource named by `SUBMIT_API_URL` |
 | `MNEMONIC` | `.env` | **Secret.** 24 words of the wallet that signs and pays. Use a throwaway test wallet |
 

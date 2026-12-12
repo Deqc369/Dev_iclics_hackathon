@@ -9,10 +9,30 @@ import { loadEnv } from "./node.js";
 
 const MNEMONIC = "test test test test test test test test test test test test";
 
+// Everything loadEnv() reads. Each test starts from all-empty, so no assertion
+// can be satisfied (or broken) by whatever the surrounding process exported.
+const SEAM_VARS = [
+  "CARDANO_NETWORK",
+  "INDEXER_URL",
+  "INDEXER_PORT",
+  "NODE_SOCKET_PATH",
+  "OGMIOS_URL",
+  "TX_SUBMIT_URL",
+  "DOLOS_GRPC_URL",
+  "CARDANO_NODE_API_URL",
+  "YACI_ADMIN_URL",
+  "DEMETER_API_KEY",
+  "FETCHER",
+  "KOIOS_TOKEN",
+  "SUBMIT_API_URL",
+  "SUBMIT_API_KEY",
+  "MNEMONIC",
+] as const;
+
 function env(overrides: Record<string, string | undefined>) {
+  for (const key of SEAM_VARS) vi.stubEnv(key, key === "CARDANO_NETWORK" ? "preview" : "");
   for (const [key, value] of Object.entries(overrides)) {
-    if (value === undefined) vi.stubEnv(key, "");
-    else vi.stubEnv(key, value);
+    vi.stubEnv(key, value ?? "");
   }
 }
 

@@ -4,6 +4,8 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
+  type KoiosSupportedNetworks,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
@@ -35,11 +37,12 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
 //   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
 //     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  | { kind: "blockfrost"; url: string }
+  | { kind: "koios"; network: KoiosSupportedNetworks; token: string };
 
 /**
  * An optional, separate submitter: a Demeter Submit API resource.
@@ -70,8 +73,9 @@ export type EnvResult =
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
  * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * MNEMONIC. Setting FETCHER=koios reads through Koios instead, which needs a
+ * free KOIOS_TOKEN. CARDANO_NETWORK is preview | preprod | mainnet (default
+ * preview).
  *
  * Submitting through a separate Submit API resource is optional: set
  * SUBMIT_API_URL and SUBMIT_API_KEY and every transaction is broadcast there
@@ -91,18 +95,30 @@ export function loadEnv(envFile = "../.env"): EnvResult {
   if (!(network in NETWORK_IDS))
     missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
 
-  // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
+  // The connection seam, in priority order: a local devnet (INDEXER_URL) wins
+  // over Demeter, which wins over Koios when you pin it with FETCHER=koios.
+  //
+  // Koios is a public indexer with a free, self-service token. It is not the
+  // default because it needs that token; Mesh always sends the Authorization
+  // header, and Koios rejects a request that carries no valid one.
+  const fetcher = (process.env.FETCHER ?? "auto").trim().toLowerCase();
+  const demeterKey = (process.env.DEMETER_API_KEY ?? "").trim();
+  const activeNetwork = network in NETWORK_IDS ? network : "preview";
   let provider: ProviderConfig;
-  if (indexerUrl) {
+  if (indexerUrl && fetcher !== "demeter" && fetcher !== "koios") {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+  } else if (fetcher === "koios") {
+    const koiosToken = (process.env.KOIOS_TOKEN ?? "").trim();
+    if (!koiosToken) missing.push("KOIOS_TOKEN (free token: https://koios.rest/Profile.html)");
     provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+      kind: "koios",
+      network: activeNetwork === "mainnet" ? "api" : (activeNetwork as KoiosSupportedNetworks),
+      token: koiosToken,
     };
+  } else {
+    if (!demeterKey) missing.push("DEMETER_API_KEY (or a local devnet, or FETCHER=koios)");
+    provider = { kind: "blockfrost", url: demeterUrl(activeNetwork, demeterKey) };
   }
 
   // An optional Submit API resource needs its key to be useful.
@@ -132,6 +148,11 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return config.adminUrl
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
+  }
+  if (config.kind === "koios") {
+    // The (network, token) form: Koios rejects a request that carries no valid
+    // Authorization header, which the bare-URL form sends.
+    return new KoiosProvider(config.network, config.token);
   }
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   return new BlockfrostProvider(config.url);

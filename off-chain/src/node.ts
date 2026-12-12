@@ -41,7 +41,7 @@ export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string }
+  | { kind: "blockfrost"; url: string; apiKey?: string }
   | { kind: "koios"; network: KoiosSupportedNetworks; token: string };
 
 /**
@@ -73,9 +73,11 @@ export type EnvResult =
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
  * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. Setting FETCHER=koios reads through Koios instead, which needs a
- * free KOIOS_TOKEN. CARDANO_NETWORK is preview | preprod | mainnet (default
- * preview).
+ * MNEMONIC. Set DEMETER_URL to the resource's own endpoint when Demeter gives
+ * you one (it authenticates with a header); leave it empty for the older
+ * key-in-hostname form. Setting FETCHER=koios reads through Koios instead,
+ * which needs a free KOIOS_TOKEN. CARDANO_NETWORK is preview | preprod |
+ * mainnet (default preview).
  *
  * Submitting through a separate Submit API resource is optional: set
  * SUBMIT_API_URL and SUBMIT_API_KEY and every transaction is broadcast there
@@ -118,7 +120,14 @@ export function loadEnv(envFile = "../.env"): EnvResult {
     };
   } else {
     if (!demeterKey) missing.push("DEMETER_API_KEY (or a local devnet, or FETCHER=koios)");
-    provider = { kind: "blockfrost", url: demeterUrl(activeNetwork, demeterKey) };
+    // Two shapes of a Demeter Blockfrost-compatible resource exist: the older
+    // one puts the key in the hostname, the current one gives you a URL and
+    // authenticates with a header. DEMETER_URL names the second; without it the
+    // derived hostname form is kept, so existing configurations still work.
+    const demeterKeyUrl = (process.env.DEMETER_URL ?? "").trim();
+    provider = demeterKeyUrl
+      ? { kind: "blockfrost", url: demeterKeyUrl, apiKey: demeterKey }
+      : { kind: "blockfrost", url: demeterUrl(activeNetwork, demeterKey) };
   }
 
   // An optional Submit API resource needs its key to be useful.
@@ -164,8 +173,22 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     // Authorization header, which the bare-URL form sends.
     return new KoiosProvider(config.network, config.token);
   }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
+  // A URL (not a project id) selects Mesh's custom-endpoint mode, which sends
+  // no auth header at all. A Demeter resource on its own host authenticates
+  // with one, so attach it to the instance Mesh created.
+  const provider = new BlockfrostProvider(config.url);
+  if (config.apiKey) {
+    const axiosInstance = (provider as unknown as {
+      _axiosInstance?: { defaults: { headers: { common: Record<string, string> } } };
+    })._axiosInstance;
+    if (!axiosInstance) {
+      throw new Error(
+        "blockfrost: cannot attach the resource key — Mesh's provider shape changed",
+      );
+    }
+    axiosInstance.defaults.headers.common["project_id"] = config.apiKey;
+  }
+  return provider;
 }
 
 /**

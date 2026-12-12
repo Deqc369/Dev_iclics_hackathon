@@ -64,6 +64,26 @@ describe("loadEnv provider selection", () => {
     });
   });
 
+  it("uses DEMETER_URL and its own key when Demeter gives you a resource endpoint", () => {
+    env({
+      INDEXER_URL: "",
+      CARDANO_NETWORK: "preprod",
+      DEMETER_URL: "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0",
+      DEMETER_API_KEY: "blockfrost-resource-key",
+      MNEMONIC,
+    });
+    const result = loadEnv([]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The resource authenticates with a header, so the key travels with the
+    // provider config instead of being embedded in the hostname.
+    expect(result.env.provider).toEqual({
+      kind: "blockfrost",
+      url: "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0",
+      apiKey: "blockfrost-resource-key",
+    });
+  });
+
   it("says what is missing when there is no way to reach the chain", () => {
     env({ INDEXER_URL: "", DEMETER_API_KEY: "", FETCHER: "", MNEMONIC });
     const result = loadEnv([]);

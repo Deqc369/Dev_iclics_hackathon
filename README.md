@@ -175,6 +175,7 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 |---|---|
 | [`spec/natillera.md`](spec/natillera.md) | The protocol contract: actors, datum, validators, invariants I1–I11 |
 | [`docs/pitch.html`](docs/pitch.html) · [`.pdf`](docs/pitch.pdf) | The business deck |
+| [`docs/demo/`](docs/demo/) | The recorded end-to-end run: `recorrido.mp4`, a stepped player, and what it does and does not prove |
 | [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
 
 ## Deployed on preprod
@@ -358,6 +359,18 @@ What it does:
   Spanish: no natillera at that seed, a natillera that was **closed** (the state
   token was burned, so there is nothing left to do), or a provider/network
   failure.
+- **Create reports a natillera only when there is one** — a submit proves the
+  provider took the bytes, not that anything landed, so `frontend/src/create.ts`
+  decides in four steps and stores the seed only at the end: an empty field, a
+  malformed seed, or a seed the connected wallet cannot spend is refused *before*
+  building, in Spanish; the transaction must be signed; the submit must answer a
+  64-hex transaction hash; and the natillera must then be readable at the seed
+  that was used. Any other ending shows the reason in the page and leaves the
+  seed already stored untouched, so the app never points at a natillera that does
+  not exist.
+  `frontend/src/create.test.ts` pins both the success and the failure decisions
+  with stubs (a rejecting submit, a submit with no hash, a read that finds
+  nothing).
 - **A demo signer for the verification browser** — when no CIP-30 extension is
   installed and `VITE_DEMO_MNEMONIC` is set, the wallet card offers a clearly
   secondary *Usar la firma de demostración* under a warning that the key lives in

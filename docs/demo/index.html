@@ -96,6 +96,7 @@
       </p>
     </main>
 
+    <script src="manifest.js"></script>
     <script>
       // The manifest is generated when the run is recorded: one entry per step,
       // with the screenshot, a title and what the step proves. This player is
@@ -148,8 +149,11 @@
         if (event.key === "End") go(state.steps.length - 1);
       });
 
-      fetch("manifest.json")
-        .then((response) => response.json())
+      const inline = window.__DEMO_MANIFEST;
+      const load = inline
+        ? Promise.resolve(inline)
+        : fetch("manifest.json").then((r) => r.json());
+      load
         .then((manifest) => {
           state.steps = manifest.steps;
           el.meta.textContent = manifest.summary;

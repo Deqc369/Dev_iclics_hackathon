@@ -64,13 +64,13 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@natillera/core", replacement: natilleraCore },
-      // Mesh's browser bundle imports the Node `crypto` builtin for a random id
-      // and for a mnemonic key-derivation path this page never takes. The shim
-      // answers the first with Web Crypto and refuses the second with a
-      // readable error — see src/shims/crypto.ts.
+      // Mesh imports the Node `crypto` builtin: a random id for transaction
+      // ids, and pbkdf2Sync to derive a key from a mnemonic. The real polyfill
+      // covers both; the hand-written shim that refused pbkdf2 is gone because
+      // the demo signer does derive from a mnemonic in the browser.
       {
         find: "crypto",
-        replacement: fileURLToPath(new URL("./src/shims/crypto.ts", import.meta.url)),
+        replacement: fileURLToPath(new URL("./node_modules/crypto-browserify/index.js", import.meta.url)),
       },
       // `cbor` does `class Encoder extends stream.Transform` while the module
       // graph loads, so `stream` must be a real implementation, not the empty

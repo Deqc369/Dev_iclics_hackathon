@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import type { BuiltTx } from "@meshsdk/core";
 import {
   MAX_COMMISSION_BPS,
   validateCreateParams,
@@ -24,14 +23,11 @@ type Props = {
   reglamento: Reglamento;
   /** The roster from the rulebook panel: the readiness line is built from it. */
   members: readonly Member[];
-  onRun: (
-    label: string,
-    build: () => Promise<BuiltTx>,
-    afterSubmit?: () => Promise<string | null>,
-  ) => Promise<void>;
-  create: (params: CreateNatilleraParams) => Promise<BuiltTx>;
-  /** Runs after the create is accepted: remembers the seed and reads the state. */
-  onCreated: () => Promise<string>;
+  /**
+   * Build, sign, submit and confirm the create. The page owns the notice and
+   * the error: this panel only reports a click (see `createNatillera`).
+   */
+  onCreate: (params: CreateNatilleraParams) => Promise<void>;
 };
 
 /** The one-time flow that mints the state token and locks the initial datum. */
@@ -41,9 +37,7 @@ export function CreatePanel({
   hasSeed,
   reglamento,
   members,
-  onRun,
-  create,
-  onCreated,
+  onCreate,
 }: Props) {
   const [membersText, setMembersText] = useState("");
   const [orderText, setOrderText] = useState("");
@@ -87,8 +81,14 @@ export function CreatePanel({
   };
 
   const reason = (() => {
-    if (!connected) return "Connect a wallet to create a natillera.";
-    if (!hasSeed) return "Load a seed UTxO above: it is what identifies this natillera.";
+    if (!connected)
+      return "Conecte una billetera para crear la natillera: la creación se firma con esa billetera.";
+    if (!hasSeed)
+      return (
+        "Pegue el seed UTxO arriba: la natillera se crea gastando ese UTxO, así que es lo " +
+        "que la identifica. Si la billetera no lo tiene, la creación se detiene antes de " +
+        "armar nada."
+      );
     try {
       readParams();
       return null;
@@ -183,12 +183,14 @@ export function CreatePanel({
       <button
         type="button"
         disabled={reason !== null || busy !== null}
-        onClick={() => void onRun("Create", () => create(readParams()), onCreated)}
+        onClick={() => void onCreate(readParams())}
       >
         Create the natillera
       </button>
       <p className={reason === null ? "muted small" : "reason"}>
-        {reason ?? "Builds, signs and submits the create transaction with the connected wallet."}
+        {reason ??
+          "Arma, firma y envía la transacción con la billetera conectada. El seed se guarda y " +
+            "la natillera se da por creada solo cuando su estado ya se puede leer en la cadena."}
       </p>
     </section>
   );

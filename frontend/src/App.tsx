@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BrowserWallet, type BuiltTx, type TxWallet } from "@meshsdk/core";
+import {
+  BrowserWallet,
+  toUtxo,
+  type BuiltTx,
+  type TxWallet,
+  type UtxoInput,
+} from "@meshsdk/core";
 import type { CreateNatilleraParams, NatilleraContract } from "@natillera/core";
 
 import {
@@ -9,8 +15,10 @@ import {
   readNatilleraOutcome,
   walletKeyHash,
   type LoadedNatillera,
+  type ReadOutcome,
   type SeedRef,
 } from "./chain";
+import { createNatillera } from "./create";
 import {
   CONFIGURED_SEED,
   DEMO_MNEMONIC,
@@ -86,22 +94,25 @@ export function App() {
     if (installed.length > 0) setSelectedWallet(installed[0]?.id ?? "");
   }, []);
 
-  const readWith = useCallback(async (seed: SeedRef, activeWallet: TxWallet | null) => {
-    setLoading(true);
-    setLoadProblem(null);
-    try {
-      const outcome = await readNatilleraOutcome(seed, activeWallet ?? undefined);
-      if (outcome.kind === "loaded") {
-        setLoaded(outcome.loaded);
-        return outcome.loaded;
+  const readWith = useCallback(
+    async (seed: SeedRef, activeWallet: TxWallet | null): Promise<ReadOutcome> => {
+      setLoading(true);
+      setLoadProblem(null);
+      try {
+        const outcome = await readNatilleraOutcome(seed, activeWallet ?? undefined);
+        if (outcome.kind === "loaded") {
+          setLoaded(outcome.loaded);
+          return outcome;
+        }
+        setLoaded(null);
+        setLoadProblem({ kind: outcome.kind, message: outcome.message });
+        return outcome;
+      } finally {
+        setLoading(false);
       }
-      setLoaded(null);
-      setLoadProblem({ kind: outcome.kind, message: outcome.message });
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const reload = useCallback(async () => {
     let seed: SeedRef;
@@ -200,15 +211,11 @@ export function App() {
   };
 
   /**
-   * Build → sign → submit, then say what happened. `afterSubmit` is for a flow
-   * that has more to do once the chain accepted it (create remembers its seed
-   * and reads the natillera it just made) and answers the one line to show.
+   * Build → sign → submit, then say what happened. This is the four redeemer
+   * actions; a create decides differently (it must also read the natillera back
+   * at the seed that was used), so it goes through `createNatillera` instead.
    */
-  const run = async (
-    label: string,
-    build: () => Promise<BuiltTx>,
-    afterSubmit?: () => Promise<string | null>,
-  ): Promise<void> => {
+  const run = async (label: string, build: () => Promise<BuiltTx>): Promise<void> => {
     setBusy(label);
     setError(null);
     setNotice(null);
@@ -224,12 +231,8 @@ export function App() {
         return;
       }
       await built.submit();
-      if (afterSubmit !== undefined) {
-        setNotice(await afterSubmit());
-      } else {
-        setNotice(`${label} submitted: ${built.txHash}`);
-        await reload();
-      }
+      setNotice(`${label} submitted: ${built.txHash}`);
+      await reload();
     } catch (actionError) {
       setError(`${label} failed: ${errorMessage(actionError)}`);
     } finally {
@@ -245,8 +248,48 @@ export function App() {
     close: async () => contractNow().close(),
   };
 
-  const create = async (params: CreateNatilleraParams): Promise<BuiltTx> =>
-    contractNow().create(params);
+  /**
+   * Create, and say what happened only when the natillera is readable at the
+   * seed that was used (see create.ts). A failure leaves the stored seed as it
+   * was, so the page keeps addressing a natillera that exists.
+   */
+  const create = async (params: CreateNatilleraParams): Promise<void> => {
+    setBusy("Create");
+    setError(null);
+    setNotice(null);
+    try {
+      const notice = await createNatillera({
+        seedText,
+        keyHash,
+        seedIsInWallet: async (seed) => {
+          if (wallet === null) return false;
+          // The wallet's own view of what it can spend; Mesh's `toUtxo` reads
+          // the forms a wallet may answer with (a Mesh `UTxO`, a `Utxo`, or the
+          // CBOR of one), so the comparison is on normalized fields.
+          const read = (wallet as { getUtxos?: () => Promise<unknown> }).getUtxos;
+          if (typeof read !== "function") return false;
+          const utxos = await read.call(wallet);
+          if (!Array.isArray(utxos)) return false;
+          return utxos.some((given) => {
+            try {
+              const utxo = toUtxo(given as UtxoInput);
+              return utxo.txHash === seed.txHash && utxo.outputIndex === seed.outputIndex;
+            } catch {
+              return false;
+            }
+          });
+        },
+        build: (seed) => natilleraFor(seed, wallet ?? undefined).create(params),
+        readBack: (seed) => readWith(seed, wallet),
+        rememberSeed: (usedSeed) => saveSeed(NETWORK, usedSeed),
+      });
+      setNotice(notice);
+    } catch (createError) {
+      setError(`No pudimos crear la natillera: ${errorMessage(createError)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const seedParses = (() => {
     try {
@@ -461,13 +504,7 @@ export function App() {
         hasSeed={seedParses}
         reglamento={reglamento}
         members={roster}
-        onRun={run}
-        create={create}
-        onCreated={async () => {
-          saveSeed(NETWORK, seedText);
-          await reload();
-          return "Natillera creada: guardamos su seed en este navegador y ya estamos leyendo su estado.";
-        }}
+        onCreate={create}
       />
 
       <footer className="footer muted small">

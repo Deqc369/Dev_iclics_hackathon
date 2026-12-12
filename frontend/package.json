@@ -16,6 +16,7 @@
   "dependencies": {
     "@meshsdk/core": "2.0.1",
     "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

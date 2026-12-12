@@ -238,6 +238,8 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 | `KOIOS_TOKEN` | `.env` | **Secret.** Free Koios token, used only when `FETCHER=koios` |
 | `SUBMIT_API_KEY` | `.env` | **Secret.** Key for the Submit API resource named by `SUBMIT_API_URL` |
 | `MNEMONIC` | `.env` | **Secret.** 24 words of the wallet that signs and pays. Use a throwaway test wallet |
+| `VITE_CARDANO_NETWORK` · `VITE_PROVIDER_URL` · `VITE_PROVIDER_KEY` | `.env` | The same connection for the browser build. **Public in the bundle**: give the frontend a read-only key |
+| `VITE_NATILLERA_SEED` | `.env` | Optional. Prefills the seed so the page opens with its state loaded |
 
 ```dotenv
 # natillera-familiar — `.env` at the repo root: the one configuration file.
@@ -355,14 +357,34 @@ is stored in basis points and displayed as a percentage.
 
 `docs/agent-administrador.md` is the family's rulebook; the app now carries it as
 configuration, not as prose. The **Reglamento** card shows the active document
-with its warnings, and *Editar el reglamento* opens an editor grouped in the
-rulebook's five blocks: **Grupo** (socios y roles), **Plata** (cuota, frecuencia,
-modalidad, comisión, aportes extraordinarios), **Mora** (multa y días de gracia),
-**Préstamos** (habilitado, límite, tasa, externos con fiador) and **Cierre**
-(fecha de liquidación, reparto de utilidades, retiro anticipado). The editor is
-schema-driven: `frontend/src/reglamento.ts` lists every parameter once — id,
-group, label, unit, input kind, default, help and validation — and the panel
-renders that list, so adding or removing a parameter is a one-entry change there.
+with its warnings, and *Llenar el reglamento* opens the capture in **five steps
+plus a review** — one block of the rulebook per step, the way a family actually
+fills it in:
+
+1. **Socios** — paste the list the family already has. One name per line, or
+   `Nombre, cédula, teléfono` (comma, semicolon or a tab from Excel/Sheets). The
+   app shows what it read line by line, with the problem on any line it cannot
+   take, and lets each row be fixed or dropped before it becomes a socio.
+2. **Cuota y pozo** — the contribution, captured in **Colombian pesos** with
+   thousands separators as they type, with the ADA equivalent underneath. What
+   is stored is lovelace. The conversion rate is an explicit input (*Tasa de
+   cambio: pesos por 1 ADA*), never a constant in the code: the rate moves and a
+   hidden one would be a number nobody can check.
+3. **Mora**, 4. **Préstamos**, 5. **Cierre** — the remaining blocks.
+6. **Revisión** — the whole rulebook in the family's words (cuota, pozo, turno,
+   mora, reparto, fechas, tasa) with the warnings grouped at the end and one
+   primary action.
+
+The header of every step says `Paso N de 6` and an honest estimate of how much is
+left, the step dots double as buttons so going back never loses a value, the
+draft is **autosaved while they type** (a returning visit says *Recuperamos lo
+que llevaba escrito*), and every control is a real `<label>` with focus moving to
+the first problem when a save is refused. The editor is schema-driven:
+`frontend/src/reglamento.ts` lists every parameter once — id, group, label, unit,
+input kind, default, help and validation — and the panel renders that list, so
+adding or removing a parameter is a one-entry change there. The roster paste and
+the peso/lovelace conversion live in `frontend/src/members.ts` and
+`frontend/src/money.ts`, each with its own tests.
 
 Two rules govern validation. An **error** means the value is impossible — the
 contract rejects it or the arithmetic does not work: a contribution that is not a
@@ -390,10 +412,11 @@ and turn order.** Fines, interest, grace days, extra contributions, profit
 sharing and early withdrawal are off-chain bookkeeping kept in this document; the
 contract's `Natillera` datum has no field for them.
 
-The rulebook has its own tests, which need no browser and no provider:
+The rulebook, the roster paste and the peso conversion have their own tests,
+which need no browser and no provider:
 
 ```bash
-cd frontend && npx vitest run src/reglamento.test.ts
+cd frontend && npx vitest run
 ```
 
 ### One command
@@ -406,6 +429,16 @@ On first use the app bundles the CIP-57 blueprint from `blueprint/plutus.json`
 — the same file the off-chain CLI reads. After changing a validator, run
 `just build` to regenerate it. If the blueprint is missing, the page says so
 plainly instead of going blank.
+
+Two browser gaps that Mesh exposes are closed in `frontend/vite.config.ts`, not
+by adding dependencies: the Node `stream` builtin is aliased to the
+`readable-stream` copy Mesh already installs (`cbor` does
+`class Encoder extends stream.Transform` at module scope, and Vite's empty
+builtin stub made that throw *Class extends value undefined*, which blanked the
+page), and the Node `events` builtin is answered by `frontend/src/shims/events.ts`
+because `readable-stream` is built on it. `frontend/src/polyfills.ts` supplies
+`global`, `process` and `Buffer`, and `src/shims/crypto.ts` answers Web Crypto
+where Mesh reaches for Node's `crypto`.
 
 A production build (strict type check, then a static bundle in `frontend/dist/`):
 

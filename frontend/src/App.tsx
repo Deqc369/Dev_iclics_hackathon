@@ -43,10 +43,14 @@ export function App() {
   // seed currently in the field (the single key when there is none yet).
   const [rulebook, setRulebook] = useState(() => loadReglamento(CONFIGURED_SEED));
   const [rulebookOpen, setRulebookOpen] = useState(false);
+  // "Recuperamos lo que llevaba escrito": true only until the first edit of this
+  // visit, so the line describes something that just happened, not ancient history.
+  const [recovered, setRecovered] = useState(() => rulebook.restored);
   const reglamento = rulebook.reglamento;
 
   const updateReglamento = (next: Reglamento): void => {
-    setRulebook((current) => ({ reglamento: next, problem: current.problem }));
+    setRecovered(false);
+    setRulebook((current) => ({ ...current, reglamento: next }));
   };
 
   const configurationErrors = configErrors();
@@ -293,6 +297,12 @@ export function App() {
           <p>{rulebook.problem}</p>
         </div>
       )}
+
+      {recovered ? (
+        <p className="muted small" role="status">
+          Recuperamos lo que llevaba escrito en este navegador.
+        </p>
+      ) : null}
 
       <ReglamentoSummary reglamento={reglamento} onEdit={() => setRulebookOpen(true)} />
 

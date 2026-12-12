@@ -365,3 +365,255 @@ input[type="checkbox"] {
 .hidden-file {
   display: none;
 }
+
+/* --- The five-step capture -------------------------------------------------
+   One block of the rulebook per step, a review at the end. The progress line
+   says how many steps are left and roughly how long they take; the dots are
+   also buttons, so a person can jump back to a block without losing a value. */
+
+.wizard {
+  gap: 18px;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--panel-2);
+}
+
+.step-counter {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.step-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-dot {
+  flex: 0 1 auto;
+}
+
+.step-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  min-height: 40px;
+}
+
+.step-dot.done .step-jump {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.step-dot.current .step-jump {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #07130e;
+  font-weight: 700;
+}
+
+.step-jump span[aria-hidden="true"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.wizard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.wizard-nav button {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+/* Money: the rate is an input, not a constant, and it sits above the amounts
+   it applies to. */
+.rate-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--panel-2);
+}
+
+.field-inline {
+  max-width: 320px;
+  flex: 0 1 320px;
+}
+
+.amount-hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The roster: a paste, a preview that can be fixed row by row, and the list
+   that will actually be saved. */
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--panel-2);
+}
+
+.roster-title {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+
+.members tr.row-problem td {
+  background: #27161a;
+}
+
+.members td input {
+  min-width: 90px;
+  padding: 6px 8px;
+  font-size: 16px;
+}
+
+.small-button {
+  padding: 4px 10px;
+  font-size: 13px;
+  min-height: 32px;
+  font-weight: 500;
+}
+
+.field-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.field-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+
+/* The review screen: the one the family remembers. */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-facts div {
+  background: var(--panel-2);
+  border-left: 3px solid var(--accent);
+}
+
+.review-facts dd {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.tools {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tools summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 32px;
+}
+
+/* Legibility on a phone: nothing below 14px, inputs at 16px so iOS does not
+   zoom into a field, and one column for the rulebook. */
+.field {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.field span {
+  color: var(--muted);
+}
+
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+@media (max-width: 620px) {
+  .app {
+    padding: 20px 14px 48px;
+    gap: 16px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+
+  .step-name {
+    display: none;
+  }
+
+  .step-jump {
+    padding: 6px 8px;
+  }
+
+  .wizard-nav {
+    position: sticky;
+    bottom: 0;
+    background: var(--panel);
+    padding-bottom: 8px;
+  }
+
+  .wizard-nav button {
+    flex: 1 1 auto;
+  }
+
+  .members {
+    display: block;
+    overflow-x: auto;
+  }
+}

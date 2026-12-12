@@ -56,6 +56,56 @@ export const GROUP_LABELS: Readonly<Record<GroupId, string>> = {
   cierre: "Cierre — liquidación y retiro anticipado",
 };
 
+/**
+ * The name of each step, short enough to read in a progress line. The wizard is
+ * one step per block (the five steps of the rulebook) plus a final review, so
+ * nobody faces the whole document at once.
+ */
+export const GROUP_STEP_TITLES: Readonly<Record<GroupId, string>> = {
+  grupo: "Socios",
+  plata: "Cuota y pozo",
+  mora: "Mora",
+  prestamos: "Préstamos",
+  cierre: "Cierre",
+};
+
+/**
+ * How long a step honestly takes, in minutes, for somebody who has the data at
+ * hand. Not a fake precision: the panel shows the sum of what is left and says
+ * "faltan", so a wrong estimate is a small, visible inaccuracy rather than a
+ * promise.
+ */
+export const GROUP_MINUTES: Readonly<Record<GroupId, number>> = {
+  grupo: 2,
+  plata: 2,
+  mora: 1,
+  prestamos: 2,
+  cierre: 1,
+};
+
+/** The review screen is one more step after the five blocks. */
+export const REVIEW_STEP_MINUTES = 1;
+
+/** Five blocks plus the review: the number the progress line counts to. */
+export const TOTAL_STEPS = GROUP_ORDER.length + 1;
+
+/** Index of the review step, i.e. the last one. */
+export const REVIEW_STEP_INDEX = TOTAL_STEPS - 1;
+
+/**
+ * Minutes left from a step onwards, review included. Used for the honest
+ * "Paso 2 de 6 · faltan 3 minutos" line; 0 on the review step.
+ */
+export function minutesLeftFrom(stepIndex: number): number {
+  if (stepIndex >= REVIEW_STEP_INDEX) return 0;
+  let total = 0;
+  for (let index = Math.max(0, stepIndex); index < GROUP_ORDER.length; index += 1) {
+    const group = GROUP_ORDER[index];
+    if (group !== undefined) total += GROUP_MINUTES[group];
+  }
+  return total + REVIEW_STEP_MINUTES;
+}
+
 /** A `select` choice: a stable machine value and its Spanish label. */
 export type FieldOption = { readonly value: string; readonly label: string };
 
@@ -101,7 +151,7 @@ export const REGLAMENTO_FIELDS = [
     id: "quienApruebaPrestamos",
     group: "grupo",
     label: "Quién aprueba los préstamos",
-    help: "El rol que autoriza un préstamo, según la tabla de roles del reglamento.",
+    help: "Elija quién autoriza un préstamo: el administrador, el tesorero o la asamblea completa. Así nadie presta la plata del pozo por su cuenta.",
     kind: "select",
     options: [
       { value: "administrador", label: "Administrador" },
@@ -125,18 +175,18 @@ export const REGLAMENTO_FIELDS = [
     group: "plata",
     label: "Cuota por socio, por ronda",
     help:
-      "Lo que aporta cada socio en cada ronda. Es el `contribution` del contrato, " +
-      "así que tiene que ser un entero positivo; se guarda en lovelace y los " +
-      "formularios lo muestran en ADA.",
+      "Lo que aporta cada socio en cada ronda: es la base de todo el pozo, así que " +
+      "debe ser mayor que cero. La escribe en pesos y se guarda en lovelace, la " +
+      "unidad de la cadena.",
     kind: "amount",
-    unit: "ADA",
+    unit: "COP",
     defaultValue: 10_000_000,
   },
   {
     id: "frecuencia",
     group: "plata",
     label: "Frecuencia de pago",
-    help: "Cada cuánto se aporta. El contrato no la mira: es calendario del reglamento.",
+    help: "Cada cuánto se paga la cuota. Es calendario del grupo, no una regla de la cadena.",
     kind: "select",
     options: [
       { value: "semanal", label: "Semanal" },
@@ -149,7 +199,7 @@ export const REGLAMENTO_FIELDS = [
     id: "diaDePago",
     group: "plata",
     label: "Día de pago",
-    help: "Día del mes en que vence la cuota (1 a 31).",
+    help: "Día del mes en que vence la cuota (1 a 31): el día en que la familia se reúne o consigna.",
     kind: "integer",
     unit: "día",
     defaultValue: 15,
@@ -161,8 +211,8 @@ export const REGLAMENTO_FIELDS = [
     group: "plata",
     label: "Modalidad",
     help:
-      "Rotativa es la que corre hoy en el contrato: cada ronda un socio se lleva el " +
-      "pozo. Ahorro con devolución todavía no está en la cadena.",
+      "Rotativa es la que corre en la cadena: cada ronda un socio se lleva el pozo. " +
+      "Ahorro con devolución todavía no está en la cadena; queda como libro contable.",
     kind: "select",
     options: [
       { value: "rotativa", label: "Rotativa (turnos)" },
@@ -175,7 +225,7 @@ export const REGLAMENTO_FIELDS = [
     group: "plata",
     label: "Comisión del organizador",
     help:
-      "Porcentaje del pozo para quien organiza. El contrato la limita a 10% " +
+      "Porcentaje del pozo que se lleva quien organiza. La cadena la limita a 10% " +
       "(1000 puntos básicos) y queda fija al crear la natillera.",
     kind: "percent",
     unit: "%",
@@ -187,7 +237,7 @@ export const REGLAMENTO_FIELDS = [
     group: "plata",
     label: "¿Se permiten aportes extraordinarios?",
     help:
-      "Ahorro voluntario por fuera de la cuota. Se registra aparte y entra en la " +
+      "Ahorro voluntario aparte de la cuota: se registra aparte y entra en la " +
       "liquidación, sin voto adicional.",
     kind: "boolean",
     defaultValue: false,
@@ -206,16 +256,20 @@ export const REGLAMENTO_FIELDS = [
     id: "multaPorDia",
     group: "mora",
     label: "Multa por día de mora",
-    help: "Monto fijo por cada día de atraso. Cero significa que no hay multa fija.",
+    help:
+      "Monto fijo por cada día de atraso, en pesos. Cero significa que la mora no " +
+      "tiene multa fija.",
     kind: "amount",
-    unit: "ADA",
+    unit: "COP",
     defaultValue: 0,
   },
   {
     id: "multaPorcentajeCuota",
     group: "mora",
     label: "Multa como porcentaje de la cuota",
-    help: "La otra forma de multar. Deja una de las dos en cero.",
+    help:
+      "La otra forma de cobrar la mora: un porcentaje de la cuota. Deje en cero la " +
+      "que no use, para que la familia sepa cuál aplica.",
     kind: "percent",
     unit: "%",
     defaultValue: 0,
@@ -224,7 +278,7 @@ export const REGLAMENTO_FIELDS = [
     id: "diasDeGracia",
     group: "mora",
     label: "Días de gracia",
-    help: "Días después del vencimiento antes de cobrar la multa.",
+    help: "Días que pasan después del vencimiento antes de cobrar la mora.",
     kind: "integer",
     unit: "días",
     defaultValue: 3,
@@ -244,7 +298,9 @@ export const REGLAMENTO_FIELDS = [
     id: "limitePrestamo",
     group: "prestamos",
     label: "Límite del préstamo",
-    help: "Hasta el ahorro del socio, hasta el doble, o un monto fijo aprobado por la asamblea.",
+    help:
+      "Hasta cuánto puede pedir un socio: hasta su ahorro, hasta el doble, o un " +
+      "monto fijo que apruebe la asamblea.",
     kind: "select",
     options: [
       { value: "ahorro", label: "Hasta el ahorro" },
@@ -257,9 +313,11 @@ export const REGLAMENTO_FIELDS = [
     id: "limiteFijo",
     group: "prestamos",
     label: "Monto fijo del límite",
-    help: "Solo aplica cuando el límite es un monto fijo. Cero cuando no aplica.",
+    help:
+      "Solo aplica cuando el límite es un monto fijo, en pesos. Déjelo en cero " +
+      "cuando no aplique.",
     kind: "amount",
-    unit: "ADA",
+    unit: "COP",
     defaultValue: 0,
   },
   {
@@ -267,8 +325,9 @@ export const REGLAMENTO_FIELDS = [
     group: "prestamos",
     label: "Tasa de interés mensual",
     help:
-      "La tasa que cobra la natillera. La usura la certifica la Superfinanciera cada " +
-      "mes y esta app no la conoce: se compara contra la que escribas abajo.",
+      "La tasa que cobra la natillera por un préstamo. La usura la certifica la " +
+      "Superfinanciera cada mes y esta app no la conoce: se compara contra la que " +
+      "escriba abajo.",
     kind: "percent",
     unit: "%",
     defaultValue: 0,
@@ -278,8 +337,8 @@ export const REGLAMENTO_FIELDS = [
     group: "prestamos",
     label: "Tasa de usura vigente que declara el grupo",
     help:
-      "La escribe el usuario, nunca la app: cambia cada mes. Con este número el " +
-      "reglamento avisa si la tasa de interés se pasa.",
+      "Escríbala usted: cambia cada mes y la app no la conoce. Con este número el " +
+      "reglamento le avisa si la tasa de interés se pasa.",
     kind: "percent",
     unit: "%",
     defaultValue: 0,
@@ -296,7 +355,7 @@ export const REGLAMENTO_FIELDS = [
     id: "plazoMeses",
     group: "prestamos",
     label: "Plazo máximo",
-    help: "Meses para pagar un préstamo.",
+    help: "Meses que tiene un socio para pagar un préstamo, contados desde que lo recibe.",
     kind: "integer",
     unit: "meses",
     defaultValue: 6,
@@ -308,7 +367,7 @@ export const REGLAMENTO_FIELDS = [
     id: "fechaInicio",
     group: "cierre",
     label: "Inicio del ciclo",
-    help: "Primer día de la natillera. Formato AAAA-MM-DD.",
+    help: "Primer día de la natillera, en formato AAAA-MM-DD (por ejemplo 2026-02-01).",
     kind: "date",
     defaultValue: "2026-02-01",
   },
@@ -316,7 +375,9 @@ export const REGLAMENTO_FIELDS = [
     id: "fechaCierre",
     group: "cierre",
     label: "Fecha de liquidación",
-    help: "El día del cierre y reparto. Formato AAAA-MM-DD.",
+    help:
+      "El día del cierre y reparto del pozo, en formato AAAA-MM-DD. Después de esa " +
+      "fecha cada socio queda con su paz y salvo.",
     kind: "date",
     defaultValue: "2026-12-15",
   },
@@ -324,7 +385,9 @@ export const REGLAMENTO_FIELDS = [
     id: "repartoUtilidades",
     group: "cierre",
     label: "Reparto de utilidades",
-    help: "Entre quienes cumplieron, o en proporción a lo ahorrado.",
+    help:
+      "Cómo se reparte lo que sobra al cerrar: por partes iguales entre quienes " +
+      "cumplieron, o en proporción a lo que cada uno ahorró.",
     kind: "select",
     options: [
       { value: "equitativo", label: "Equitativo entre los que cumplieron" },
@@ -454,23 +517,23 @@ function valueProblem(spec: FieldSpec, raw: unknown): string | null {
   switch (spec.kind) {
     case "amount": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escribe un monto en unidades menores, sin decimales.`;
+        return `${label}: escriba un monto en pesos, sin decimales.`;
       }
-      if (raw < 0) return `${label}: no puede ser negativo.`;
+      if (raw < 0) return `${label}: un monto no puede ser negativo.`;
       return null;
     }
     case "percent": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escribe un porcentaje con máximo dos decimales.`;
+        return `${label}: escriba un porcentaje con máximo dos decimales (por ejemplo 2,5).`;
       }
       if (raw < 0 || raw > maxBpsOf(spec)) {
-        return `${label}: debe quedar entre 0% y ${formatBps(BigInt(maxBpsOf(spec)))}.`;
+        return `${label}: debe quedar entre 0% y ${formatBps(BigInt(maxBpsOf(spec)))}: más que eso no cabe en el reglamento.`;
       }
       return null;
     }
     case "integer": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escribe un número entero.`;
+        return `${label}: escriba un número entero, sin signos ni decimales.`;
       }
       if (spec.min !== undefined && raw < spec.min) {
         return `${label}: debe ser ${spec.min} o más.`;
@@ -482,7 +545,7 @@ function valueProblem(spec: FieldSpec, raw: unknown): string | null {
     }
     case "date": {
       if (typeof raw !== "string" || !isRealDate(raw.trim())) {
-        return `${label}: escribe una fecha válida en formato AAAA-MM-DD.`;
+        return `${label}: escriba una fecha real en formato AAAA-MM-DD (por ejemplo 2026-02-01).`;
       }
       return null;
     }
@@ -490,12 +553,12 @@ function valueProblem(spec: FieldSpec, raw: unknown): string | null {
       const options = spec.options ?? [];
       if (typeof raw !== "string" || !options.some((option) => option.value === raw)) {
         const labels = options.map((option) => option.label).join(", ");
-        return `${label}: elige una de estas opciones: ${labels}.`;
+        return `${label}: elija una de estas opciones: ${labels}.`;
       }
       return null;
     }
     case "boolean": {
-      if (typeof raw !== "boolean") return `${label}: debe ser sí o no.`;
+      if (typeof raw !== "boolean") return `${label}: responda sí o no.`;
       return null;
     }
     case "text": {
@@ -531,8 +594,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     if (stored === undefined) {
       errors.push(error(id, `${spec.label}: falta el valor.`));
       continue;
-    }
-    const problem = valueProblem(spec, stored);
+    }    const problem = valueProblem(spec, stored);
     if (problem !== null) errors.push(error(id, problem));
   }
 
@@ -551,11 +613,13 @@ export function validateReglamento(values: Reglamento): ValidationResult {
   // on chain (spec/natillera.md, Create), so they cannot be warnings here.
   if (Number.isSafeInteger(cuota) && cuota <= 0) {
     errors.push(
-      error("cuota", "Cuota por socio: el contrato exige una cuota mayor que cero."),
+      error("cuota", "La cuota debe ser mayor que cero: es la base de todo el pozo."),
     );
   }
   if (Number.isSafeInteger(socios) && socios > 0 && socios < 3) {
-    errors.push(error("socios", "Número de socios: el contrato exige al menos 3 miembros."));
+    errors.push(
+      error("socios", "La natillera necesita al menos 3 socios: con menos no hay turnos que repartir."),
+    );
   }
 
   // --- warnings: legal and prudential, never blocking ---------------------
@@ -572,7 +636,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "modalidad",
-        "La modalidad de ahorro con devolución no está en el contrato: hoy la cadena " +
+        "La modalidad de ahorro con devolución no está en la cadena: hoy la cadena " +
           "solo hace natillera rotativa. El reglamento queda como libro contable.",
       ),
     );
@@ -582,7 +646,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
       warning(
         "recaudoExtraPublico",
         "Una rifa o bingo abierto al público puede requerir permiso de Coljuegos. " +
-          "Registra ese recaudo aparte de las cuotas.",
+          "Registre ese recaudo aparte de las cuotas.",
       ),
     );
   }
@@ -590,7 +654,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "multaPorDia",
-        "La multa por día es mayor que la cuota: confirma que la asamblea lo aprobó.",
+        "La mora por día cuesta más que la cuota: confirme que la asamblea lo aprobó.",
       ),
     );
   }
@@ -599,7 +663,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
       warning(
         "multaPorcentajeCuota",
         "El reglamento multa por día o como porcentaje de la cuota, no las dos: " +
-          "confirma cuál aplica.",
+          "confirme cuál aplica y deje la otra en cero.",
       ),
     );
   }
@@ -607,7 +671,7 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "diasDeGracia",
-        "Más de 30 días de gracia: un socio podría pasar más de un mes sin aportar.",
+        "Más de 30 días de gracia: un socio podría pasar más de un mes sin aportar al pozo.",
       ),
     );
   }
@@ -615,8 +679,8 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "tasaUsuraReferencia",
-        "No has escrito la tasa de usura vigente. La app no la conoce ni la inventa: " +
-          "escríbela para poder avisarte si la tasa de interés se pasa.",
+        "No ha escrito la tasa de usura vigente. La app no la conoce ni la inventa: " +
+          "escríbala para poder avisarle si la tasa de interés se pasa.",
       ),
     );
   }
@@ -624,9 +688,9 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "tasaInteresMensual",
-        `La tasa mensual (${formatBps(BigInt(tasa))}) supera la usura que declaraste ` +
+        `La tasa mensual (${formatBps(BigInt(tasa))}) supera la usura que usted declaró ` +
           `(${formatBps(BigInt(usura))}). La usura la certifica la Superfinanciera cada ` +
-          "mes: confírmala antes de prestar.",
+          "mes: confírmela antes de prestar.",
       ),
     );
   }
@@ -634,7 +698,8 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     warnings.push(
       warning(
         "fechaCierre",
-        "La fecha de liquidación es anterior al inicio de la natillera.",
+        "La fecha de liquidación es anterior al inicio de la natillera: el pozo quedaría " +
+          "cerrado antes de empezar.",
       ),
     );
   }
@@ -733,10 +798,12 @@ export function saveReglamento(
   storage.setItem(storageKey(seed), serializeReglamento(values));
 }
 
-/** What loading found: the rulebook to show, and any readable problem. */
+/** What loading found: the rulebook to show, any readable problem, and whether
+ * the values came from a previous visit (which the page says out loud). */
 export type LoadResult = {
   readonly reglamento: Reglamento;
   readonly problem: string | null;
+  readonly restored: boolean;
 };
 
 /**
@@ -755,9 +822,10 @@ export function loadReglamento(
     return {
       reglamento: defaultReglamento(),
       problem: `No pude leer el reglamento guardado: ${errorMessage(storageError)}`,
+      restored: false,
     };
   }
-  if (raw === null) return { reglamento: defaultReglamento(), problem: null };
+  if (raw === null) return { reglamento: defaultReglamento(), problem: null, restored: false };
   try {
     const parsed = parseReglamento(raw);
     const rejected =
@@ -765,13 +833,18 @@ export function loadReglamento(
         ? ""
         : ` Se ignoraron ${parsed.rejected.length} valor(es) inválido(s): ` +
           parsed.rejected.map((entry) => entry.fieldId).join(", ") + ".";
-    return { reglamento: parsed.reglamento, problem: rejected === "" ? null : rejected.trim() };
+    return {
+      reglamento: parsed.reglamento,
+      problem: rejected === "" ? null : rejected.trim(),
+      restored: true,
+    };
   } catch (parseError) {
     return {
       reglamento: defaultReglamento(),
       problem:
         "No pude leer el reglamento guardado en este navegador y usé los valores por " +
         `defecto: ${errorMessage(parseError)}`,
+      restored: false,
     };
   }
 }

@@ -1,3 +1,7 @@
+// Must stay first: it defines the Node globals Mesh expects before any import
+// that touches them runs.
+import "./polyfills";
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

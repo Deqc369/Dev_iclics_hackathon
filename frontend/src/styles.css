@@ -11,42 +11,51 @@
 
 :root,
 :root[data-theme="dark"] {
-  --bg: #0f1419;
-  --panel: #161c24;
-  --panel-2: #1d2531;
-  --line: #2b3644;
-  --text: #e8eef6;
-  --muted: #9aa9bb;
-  --accent: #59d3a7;
-  --on-accent: #07130e;
-  --warn: #f2c46b;
-  --danger: #ff8a80;
-  --yes: #59d3a7;
-  --no: #8b98a8;
-  --warn-bg: #241f13;
-  --ok-bg: #12241d;
-  --danger-bg: #27161a;
-  --turn-bg: #16261f;
+  /* Los tokens son los de la organización del hackathon, tomados de su sitio:
+     slate profundo, blanco cálido, verde lima como único acento y el teal
+     como secundario. Los nombres son nuestros; los valores, los de ellos. */
+  --bg: #111d25;
+  --panel: #17242d;
+  --panel-2: #1c2b35;
+  --line: #253742;
+  --line-bright: #344a57;
+  --text: #e9e7e0;
+  --muted: #949da1;
+  --accent: #9af47b;
+  --on-accent: #111d25;
+  --teal: #64b6ac;
+  --warn: #f0c983;
+  --danger: #ff9b8f;
+  --yes: #9af47b;
+  --no: #8b959a;
+  --warn-bg: #2a2318;
+  --ok-bg: #16281c;
+  --danger-bg: #2b1a19;
+  --turn-bg: #16281c;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --bg: #f6f8fa;
-  --panel: #ffffff;
-  --panel-2: #edf1f6;
-  --line: #c7d0da;
-  --text: #16202b;
-  --muted: #4b5765;
-  --accent: #0b6b4a;
-  --on-accent: #ffffff;
-  --warn: #7a4b00;
-  --danger: #a01f1f;
-  --yes: #0b6b4a;
-  --no: #5b6672;
-  --warn-bg: #fdf4e2;
-  --ok-bg: #e8f5ee;
-  --danger-bg: #fbeceb;
-  --turn-bg: #e4f2ea;
+  /* El claro es el mismo sistema al revés: el hueso como fondo, el slate como
+     tinta, y el lima oscurecido lo justo para que siga leyéndose como acento. */
+  --bg: #e9e7e0;
+  --panel: #f6f4ee;
+  --panel-2: #dedbd1;
+  --line: #c3bfb2;
+  --line-bright: #a9a496;
+  --text: #111d25;
+  --muted: #4d5a60;
+  --accent: #2f6b1f;
+  --on-accent: #f6f4ee;
+  --teal: #2c6a63;
+  --warn: #6b4400;
+  --danger: #8e1c1c;
+  --yes: #2f6b1f;
+  --no: #55605f;
+  --warn-bg: #f7eed8;
+  --ok-bg: #e2efdf;
+  --danger-bg: #f6e3e0;
+  --turn-bg: #e2efdf;
   color-scheme: light;
 }
 
@@ -77,11 +86,14 @@
   box-sizing: border-box;
 }
 
+/* Display en serif, texto en sans, etiquetas y controles en mono con
+   versalitas espaciadas: el mismo gesto que el sitio del hackathon. */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Instrument Sans para el texto; el shorthand de abajo fija tamaño e interlineado. */
+  font: 16px/1.55 "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .app {
@@ -124,6 +136,22 @@ body {
   background: linear-gradient(150deg, var(--panel-2), var(--panel));
   color: var(--accent);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+/* Serif sólo para el display: el título de la página. Los títulos de tarjeta
+   quedan en sans, porque en una herramienta densa el serif en todos lados cansa
+   y hace perder el barrido vertical. */
+h1 {
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+h2,
+h3 {
+  font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .masthead h1 {
@@ -170,6 +198,16 @@ body {
 
 /* Dos botones de icono en vez de dos selects con título: un clic alterna y el
    icono dice el estado. El nombre accesible queda en aria-label/title. */
+/* Etiquetas y controles en mono con versalitas espaciadas. */
+label > span,
+.label,
+.badge {
+  font-family: "Martian Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .icon-control {
   display: inline-flex;
   align-items: center;

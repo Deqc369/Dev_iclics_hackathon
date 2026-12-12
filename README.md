@@ -19,6 +19,7 @@ natillera-familiar/
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
 ├── devnet/                     # Yaci DevKit (TypeScript)
+├── frontend/                   # Vite + React UI for the natillera
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
 └── README.md
@@ -74,7 +75,7 @@ just clean    # Remove build artifacts
 
 ## Development
 
-`build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
+`build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`. The browser UI is one of those long-running modes and has a convenience recipe: `just frontend` (see [Frontend](#frontend-the-natillera-in-a-browser)).
 
 When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
 
@@ -126,6 +127,16 @@ just -f off-chain/Justfile smoke
 
 It builds its own gift card and needs only a funded wallet, never a devnet faucet, so the same command works against a local devnet or a public network.
 
+### If you have no Demeter key
+
+A Demeter Submit API resource can broadcast a transaction but cannot index UTxOs, so a Submit API key alone is not enough to build one. There are two ways in without one:
+
+- **Koios** — a public indexer with a free, self-service token and no card. Create one at https://koios.rest/Profile.html, then set `FETCHER=koios` and `KOIOS_TOKEN=<token>`. Reading accounts and evaluating scripts starts working immediately; broadcasting still goes through the Submit API resource.
+- **A local devnet** on Linux or macOS, which serves both halves and funds wallets from its own faucet (`just -f devnet/Justfile dev`).
+
+With no key, no devnet and no Koios token, the off-chain commands refuse to build a transaction and print the variable that is missing. That is deliberate: building against the wrong network is worse than stopping.
+
+> A key the browser uses is public. `VITE_DEMETER_API_KEY` ships inside the JavaScript bundle, so give the frontend a read-only, rate-limited key and never the wallet mnemonic. The mnemonic stays in the CLI's `.env`; in the browser the wallet signs through CIP-30 and no key ever leaves the extension.
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
@@ -260,4 +271,94 @@ just -f off-chain/Justfile smoke
 
 Optional mainnet: repeat steps 2–8 with `CARDANO_NETWORK=mainnet`, a mainnet key and real funds. Nothing else in the code changes.
 
-Not built yet: the frontend (`just frontend`) and the protocol's own validator and tests. Until they exist there is nothing to deploy beyond the generated gift-card example.
+## Frontend: the natillera in a browser
+
+`frontend/` is the UI judges can open: one page that reads a natillera's public
+state from the chain and builds the transactions that change it. It is a Vite +
+React + TypeScript app and it talks to the chain through a CIP-30 wallet
+(Eternl, Lace, Nami) — the keys never leave the wallet.
+
+What it does:
+
+- **Connect a wallet** — `BrowserWallet` over `window.cardano`, built for network
+  id 0 (preview/preprod). It tells you if the wallet is on mainnet instead.
+- **Read the state** — organizer, every member with whether they paid this round
+  and whether they already collected, the contribution per round, the organizer's
+  commission (shown as a percentage), the current round, the pot locked at the
+  validator, and whose turn it is.
+- **Act** — contribute, collect, reorder and close, plus a separate create form
+  (members, turn order, contribution, commission). Every button that is not
+  allowed is disabled *with the reason*, straight from the off-chain library's
+  own validators: not your turn, round not fully paid, wrong wallet, wallet not
+  connected, invalid order.
+
+Amounts come from the datum in lovelace and are displayed in ADA; the commission
+is stored in basis points and displayed as a percentage.
+
+### One command
+
+```bash
+just frontend     # installs frontend/node_modules on first use, serves http://localhost:5173
+```
+
+On first use the app bundles the CIP-57 blueprint from `blueprint/plutus.json`
+— the same file the off-chain CLI reads. After changing a validator, run
+`just build` to regenerate it. If the blueprint is missing, the page says so
+plainly instead of going blank.
+
+A production build (strict type check, then a static bundle in `frontend/dist/`):
+
+```bash
+just frontend-build
+```
+
+`just build` and `just test` deliberately do **not** touch the frontend: those two
+must stay green without a browser toolchain, and there is nothing on-chain about
+this page.
+
+### Configuration
+
+The app reads the **root `.env`** — the same single configuration file as every
+other component (Vite is pointed at it with `envDir: ".."`, and only
+`VITE_`-prefixed keys reach the browser). Three keys:
+
+| Variable | Meaning |
+|----------|---------|
+| `VITE_CARDANO_NETWORK` | `preview`, `preprod` or `mainnet`. The network the transactions are built for. Defaults to `preprod` when unset |
+| `VITE_PROVIDER_URL` | Blockfrost-compatible base URL for reads **and** submission. Takes precedence over the key below |
+| `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
+| `VITE_NATILLERA_SEED` | Optional. Prefills the natillera's seed UTxO (`<txHash>#<index>`), so the page loads its state on open |
+
+Add them to the same `.env` block documented in [Environment variables](#environment-variables):
+
+```dotenv
+# --- Frontend (Vite) -------------------------------------------------------
+# Only VITE_-prefixed keys reach the browser bundle. The UI is read-only without
+# a provider, and says so.
+VITE_CARDANO_NETWORK=preprod
+# A Demeter resource key for that network (the URL is derived), or a full
+# Blockfrost-compatible base URL in VITE_PROVIDER_URL. Never hardcode either.
+VITE_DEMETER_API_KEY=
+# Optional: the seed UTxO that identifies the natillera, as <txHash>#<index>.
+VITE_NATILLERA_SEED=
+```
+
+Two things worth stating plainly. First, anything `VITE_`-prefixed is compiled
+into the JavaScript the browser downloads, so treat that key as public: use a
+throwaway Demeter resource, not a secret shared with the off-chain commands.
+Second, the natillera is identified by its **seed UTxO** (the state-token policy
+is parameterised by it), so every screen asks for that one value;
+`VITE_NATILLERA_SEED` just saves typing it.
+
+### One implementation of the protocol
+
+The app imports the off-chain contract library from its source —
+`import ... from "@natillera/core"`, which `vite.config.ts` (alias) and
+`tsconfig.json` (paths) resolve to `../off-chain/src/natillera.ts`. That module is
+browser-safe by design: no `node:fs` behind it, unlike the library's `/node`
+subpath. So the datum encoding, the commission arithmetic and every "is this
+allowed?" check the UI performs are the same code the CLI runs: change the
+contract once and both follow.
+
+Not built yet: the protocol's own validator and tests beyond the generated gift
+card example. The frontend above is the UI for it.

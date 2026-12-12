@@ -1,0 +1,42 @@
+# Frontend (Vite + React) — the browser UI for the natillera protocol.
+# Part of natillera-familiar
+#
+# The app consumes the off-chain contract library from its SOURCE through a Vite
+# alias (../off-chain/src/natillera.ts, browser-safe: no `node:fs` behind it) and
+# the matching `paths` entry in tsconfig.json. There is no second copy of the
+# datum encoding, the arithmetic or the validation rules in this component.
+#
+# Configuration comes from the ROOT ../.env — Vite is configured with
+# `envDir: ".."` so only the VITE_-prefixed keys there reach the app. The names
+# and where their values come from are documented in ../README.md ("Frontend").
+
+# Install dependencies only when needed — node_modules is missing, or
+# package.json changed since the last install. Same shape as the other
+# components' `_install`, so repeat runs stay quiet.
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# The off-chain library inlines ../blueprint/plutus.json into a generated module
+# before its own build (*.generated.ts is gitignored). This app imports the
+# library's source, so that module must exist. Regenerate it only when it is
+# missing: with no blueprint on chain-side, it emits a null placeholder and the
+# UI says so instead of falling over.
+_blueprint:
+    @if [ ! -f ../off-chain/src/blueprint.generated.ts ]; then node ../off-chain/scripts/bundle-blueprint.mjs; fi
+
+# Production build: the strict type check, then the static bundle in dist/.
+build: _install _blueprint
+    @npm run --silent build
+
+# Long-running dev server on http://localhost:5173 with hot reload. Connect a
+# CIP-30 testnet wallet (Eternl, Lace, Nami) to act; reads need a provider key in
+# the root .env (VITE_PROVIDER_URL or VITE_DEMETER_API_KEY).
+dev: _install _blueprint
+    npm run dev
+
+# Type check only (strict, no emit) — fast feedback while editing.
+typecheck: _install _blueprint
+    @npm run --silent typecheck
+
+clean:
+    @rm -rf node_modules dist

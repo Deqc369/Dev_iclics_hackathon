@@ -33,6 +33,24 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React + TypeScript) ---
+# A long-running dev server, so it is NOT part of build/test: run it directly.
+# Installs frontend/node_modules on first use. Reads and transactions need a
+# provider key in the root .env too — see README.md, "Frontend". The app bundles
+# blueprint/plutus.json on that first use; run `just build` after changing a
+# validator, and without a blueprint the UI says so instead of failing to load.
+# Dev server for the app on http://localhost:5173, hot reloading.
+frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · dev server · Vite{{NORMAL}}'
+    @just -f frontend/Justfile dev
+
+# Production build of the single-page app: strict type check, then a static
+# bundle (gitignored, in frontend/dist/).
+# Production build of the app into frontend/dist/.
+frontend-build:
+    @echo '{{BOLD + CYAN}}▶ frontend · building · Vite{{NORMAL}}'
+    @just -f frontend/Justfile build
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
@@ -47,5 +65,6 @@ clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
+    just -f frontend/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

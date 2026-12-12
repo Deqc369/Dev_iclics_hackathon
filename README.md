@@ -239,7 +239,8 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 | `SUBMIT_API_KEY` | `.env` | **Secret.** Key for the Submit API resource named by `SUBMIT_API_URL` |
 | `MNEMONIC` | `.env` | **Secret.** 24 words of the wallet that signs and pays. Use a throwaway test wallet |
 | `VITE_CARDANO_NETWORK` · `VITE_PROVIDER_URL` · `VITE_PROVIDER_KEY` | `.env` | The same connection for the browser build. **Public in the bundle**: give the frontend a read-only key |
-| `VITE_NATILLERA_SEED` | `.env` | Optional. Prefills the seed so the page opens with its state loaded |
+| `VITE_NATILLERA_SEED` | `.env` | Optional. Fallback seed so the page opens with its state loaded; a natillera created in the browser is remembered in `localStorage` and wins |
+| `VITE_DEMO_MNEMONIC` | `.env` | Optional, **testnet demo only**. **Public in the bundle.** Enables the demo signer when no CIP-30 wallet is installed; it refuses mainnet |
 
 ```dotenv
 # natillera-familiar — `.env` at the repo root: the one configuration file.
@@ -349,6 +350,22 @@ What it does:
   allowed is disabled *with the reason*, straight from the off-chain library's
   own validators: not your turn, round not fully paid, wrong wallet, wallet not
   connected, invalid order.
+- **Remember the natillera it created** — the seed of a created natillera is
+  stored in `localStorage` under `natillera.seed.v1`, keyed by network, so the
+  page reloads its own state after a create and prefills the field on the next
+  visit. `VITE_NATILLERA_SEED` stays as the fallback when this browser never
+  created one. A read that finds nothing says which of three cases it is, in
+  Spanish: no natillera at that seed, a natillera that was **closed** (the state
+  token was burned, so there is nothing left to do), or a provider/network
+  failure.
+- **A demo signer for the verification browser** — when no CIP-30 extension is
+  installed and `VITE_DEMO_MNEMONIC` is set, the wallet card offers a clearly
+  secondary *Usar la firma de demostración* under a warning that the key lives in
+  this page's configuration, that it is a testnet demo only, and that a real
+  deployment must use a CIP-30 wallet. It builds the same `TxWallet` the CIP-30
+  path gives the contract library, so nothing below the UI branches on which
+  wallet it holds — and it **refuses mainnet** with a readable error before it
+  touches the mnemonic (`frontend/src/demoWallet.ts`).
 
 Amounts come from the datum in lovelace and are displayed in ADA; the commission
 is stored in basis points and displayed as a percentage.
@@ -362,9 +379,18 @@ plus a review** — one block of the rulebook per step, the way a family actuall
 fills it in:
 
 1. **Socios** — paste the list the family already has. One name per line, or
-   `Nombre, cédula, teléfono` (comma, semicolon or a tab from Excel/Sheets). The
-   app shows what it read line by line, with the problem on any line it cannot
-   take, and lets each row be fixed or dropped before it becomes a socio.
+   `Nombre, cédula, teléfono, llave` (comma, semicolon or a tab from
+   Excel/Sheets). The fourth column is the optional 56-hex payment key hash: a
+   row with a name and no key is still a valid *socio del libro*, it just cannot
+   be used on chain. The app shows what it read line by line, with the problem on
+   any line it cannot take (a key that is not 56 hex included), and lets each row
+   be fixed or dropped before it becomes a socio. *Sortear el orden de los turnos*
+   draws the order with `crypto.getRandomValues` among exactly the members that
+   have a key, stores it in the roster and shows the sequence
+   (`1. Ana · 2. Beto · 3. Caro`): turn order is the one rule the contract does
+   enforce. The create form reads the same roster and says how many socios have a
+   key against the on-chain minimum of three; when none does, the paste-a-key
+   path stays as it was — keys are never invented.
 2. **Cuota y pozo** — the contribution, captured in **Colombian pesos** with
    thousands separators as they type, with the ADA equivalent underneath. What
    is stored is lovelace. The conversion rate is an explicit input (*Tasa de
@@ -410,7 +436,9 @@ commission and expected member count.
 Plainly: **the on-chain contract only carries members, contribution, commission
 and turn order.** Fines, interest, grace days, extra contributions, profit
 sharing and early withdrawal are off-chain bookkeeping kept in this document; the
-contract's `Natillera` datum has no field for them.
+contract's `Natillera` datum has no field for them. The app says this on the page
+itself, in the *Qué queda en la cadena y qué queda en el libro* block, not only
+here: three parameters on chain against the other twenty-one in the book.
 
 The rulebook, the roster paste and the peso conversion have their own tests,
 which need no browser and no provider:
@@ -462,7 +490,8 @@ other component (Vite is pointed at it with `envDir: ".."`, and only
 | `VITE_PROVIDER_URL` | Blockfrost-compatible base URL for reads **and** submission. Takes precedence over the key below |
 | `VITE_PROVIDER_KEY` | Key for `VITE_PROVIDER_URL` when that endpoint authenticates with a header, which is how Demeter serves its current Blockfrost-compatible resources |
 | `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
-| `VITE_NATILLERA_SEED` | Optional. Prefills the natillera's seed UTxO (`<txHash>#<index>`), so the page loads its state on open |
+| `VITE_NATILLERA_SEED` | Optional. Fallback seed UTxO (`<txHash>#<index>`) when this browser has not created a natillera; a created one is remembered under `natillera.seed.v1` and wins |
+| `VITE_DEMO_MNEMONIC` | Optional, testnet demo only. Enables *Usar la firma de demostración* when no CIP-30 wallet is installed. **Public in the bundle** — never a wallet with funds; the demo signer refuses mainnet |
 
 Add them to the same `.env` block documented in [Environment variables](#environment-variables):
 
@@ -474,8 +503,12 @@ VITE_CARDANO_NETWORK=preprod
 # A Demeter resource key for that network (the URL is derived), or a full
 # Blockfrost-compatible base URL in VITE_PROVIDER_URL. Never hardcode either.
 VITE_DEMETER_API_KEY=
-# Optional: the seed UTxO that identifies the natillera, as <txHash>#<index>.
+# Optional: fallback seed UTxO, as <txHash>#<index>. A natillera created in the
+# browser is remembered in localStorage and takes precedence.
 VITE_NATILLERA_SEED=
+# Optional, testnet demo only: enables the demo signer when no CIP-30 wallet is
+# installed. It is compiled into the bundle, so use a throwaway key and no funds.
+VITE_DEMO_MNEMONIC=
 ```
 
 Two things worth stating plainly. First, anything `VITE_`-prefixed is compiled

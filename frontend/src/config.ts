@@ -46,6 +46,14 @@ export const PROVIDER_KEY = trimmed(raw.VITE_PROVIDER_KEY);
 /** Optional: prefill the seed UTxO that identifies the natillera. */
 export const CONFIGURED_SEED = trimmed(raw.VITE_NATILLERA_SEED);
 
+/**
+ * Optional: the mnemonic behind the demo signer. When it is set the wallet card
+ * offers a secondary, clearly-labelled testnet signer, because no CIP-30
+ * extension can be installed in the verification browser. It is never shown;
+ * the demo signer refuses mainnet (see demoWallet.ts).
+ */
+export const DEMO_MNEMONIC = trimmed(raw.VITE_DEMO_MNEMONIC);
+
 /** Fallback port the Demeter URL uses. Kept in one place, not spelled per call. */
 const DEMETER_API_VERSION = "v0";
 

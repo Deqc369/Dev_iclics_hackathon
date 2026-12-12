@@ -6,13 +6,112 @@ import { describe, expect, it } from "vitest";
 
 import {
   acceptedMembers,
+  applyDrawnOrder,
+  drawTurnOrder,
   loadMembers,
+  memberKeyHash,
   membersStorageKey,
+  membersWithKeys,
   parseMembers,
   saveMembers,
   validateMember,
+  type Member,
   type MemberStorage,
 } from "./members";
+
+/** Two different 56-hex payment key hashes, as a paste would carry them. */
+const KEY_ANA = "a".repeat(56);
+const KEY_BETO = "b".repeat(56);
+const KEY_CARO = "c".repeat(56);
+
+describe("the key hash column", () => {
+  it("accepts a 56-hex key as the fourth column", () => {
+    const rows = parseMembers(`Ana, 12345678, 3001234567, ${KEY_ANA}`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.problem).toBeNull();
+    expect(rows[0]?.keyHash).toBe(KEY_ANA);
+    expect(acceptedMembers(rows)[0]).toEqual({
+      name: "Ana",
+      cedula: "12345678",
+      phone: "3001234567",
+      keyHash: KEY_ANA,
+    });
+  });
+
+  it("reports a fourth column that is not a key hash, and saves nothing", () => {
+    const rows = parseMembers("Ana, 12345678, 3001234567, ana@correo.com");
+    expect(rows[0]?.problem).toContain("llave");
+    expect(rows[0]?.problem).toContain("56");
+    expect(acceptedMembers(rows)).toHaveLength(0);
+  });
+
+  it("keeps a row with a name and no key as a socio del libro", () => {
+    const rows = parseMembers("Ana, 12345678, 3001234567");
+    expect(rows[0]?.problem).toBeNull();
+    expect(rows[0]?.keyHash === undefined).toBe(true);
+    expect(memberKeyHash(rows[0] ?? {})).toBe("");
+    expect(acceptedMembers(rows)).toEqual([
+      { name: "Ana", cedula: "12345678", phone: "3001234567" },
+    ]);
+  });
+
+  it("counts only the members that can go on chain", () => {
+    const members = [
+      { name: "Ana", cedula: "", phone: "", keyHash: KEY_ANA },
+      { name: "Beto", cedula: "", phone: "" },
+      { name: "Caro", cedula: "", phone: "", keyHash: KEY_CARO },
+    ];
+    expect(membersWithKeys(members).map((member) => member.name)).toEqual(["Ana", "Caro"]);
+    expect(memberKeyHash(members[0] ?? {})).toBe(KEY_ANA);
+  });
+
+  it("round trips the key through the stored roster", () => {
+    const storage = memoryStorage();
+    const members = [
+      { name: "Ana", cedula: "", phone: "", keyHash: KEY_ANA },
+      { name: "Beto", cedula: "", phone: "" },
+    ];
+    saveMembers("seed#0", members, storage);
+    expect(loadMembers("seed#0", storage)).toEqual(members);
+  });
+});
+
+describe("the turn draw", () => {
+  const roster = (): Member[] => [
+    { name: "Ana", cedula: "", phone: "", keyHash: KEY_ANA },
+    { name: "Beto", cedula: "", phone: "" },
+    { name: "Caro", cedula: "", phone: "", keyHash: KEY_CARO },
+    { name: "Dani", cedula: "", phone: "", keyHash: KEY_BETO },
+  ];
+
+  it("draws a permutation of exactly the members with keys", () => {
+    const drawn = drawTurnOrder(roster(), () => 0);
+    expect(drawn).toHaveLength(3);
+    expect(drawn.map((member) => member.name).sort()).toEqual(["Ana", "Caro", "Dani"]);
+    expect(drawn.some((member) => member.name === "Beto")).toBe(false);
+    expect(drawn.every((member) => memberKeyHash(member) !== "")).toBe(true);
+  });
+
+  it("stores the drawn order in the roster and leaves the keyless last", () => {
+    const people = roster();
+    const drawn = drawTurnOrder(people, () => 0);
+    const stored = applyDrawnOrder(people, drawn);
+    expect(stored).toHaveLength(4);
+    expect(stored.slice(0, 3).map((member) => member.name)).toEqual(
+      drawn.map((member) => member.name),
+    );
+    expect(stored[3]?.name).toBe("Beto");
+    // The draw is a copy: the roster passed in is untouched.
+    expect(people.map((member) => member.name)).toEqual(["Ana", "Beto", "Caro", "Dani"]);
+  });
+
+  it("is deterministic when the source of randomness is pinned", () => {
+    const first = drawTurnOrder(roster(), () => 1);
+    const second = drawTurnOrder(roster(), () => 1);
+    expect(first.map((member) => member.name)).toEqual(second.map((member) => member.name));
+    expect(first.map((member) => member.name).sort()).toEqual(["Ana", "Caro", "Dani"]);
+  });
+});
 
 function memoryStorage(seed: Record<string, string> = {}): MemberStorage & {
   data: Record<string, string>;
@@ -98,7 +197,8 @@ describe("a line it cannot accept", () => {
   });
 
   it("reports extra columns rather than dropping the data", () => {
-    const rows = parseMembers("Ana;12345678;3001234567;ana@correo.com");
+    // The fourth column is the key hash now, so "surplus" starts at the fifth.
+    const rows = parseMembers(`Ana;12345678;3001234567;${KEY_ANA};ana@correo.com`);
     expect(rows[0]?.problem).toContain("columnas");
   });
 

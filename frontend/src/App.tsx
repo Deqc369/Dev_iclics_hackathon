@@ -1,37 +1,56 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BrowserWallet, type BuiltTx } from "@meshsdk/core";
+import { BrowserWallet, type BuiltTx, type TxWallet } from "@meshsdk/core";
 import type { CreateNatilleraParams, NatilleraContract } from "@natillera/core";
 
 import {
+  chainProvider,
   natilleraFor,
-  readNatillera,
+  readNatilleraOutcome,
   walletKeyHash,
   type LoadedNatillera,
   type SeedRef,
 } from "./chain";
-import { CONFIGURED_SEED, NETWORK, configErrors } from "./config";
+import {
+  CONFIGURED_SEED,
+  DEMO_MNEMONIC,
+  NETWORK,
+  configErrors,
+} from "./config";
+import { createDemoWallet, demoSignerRefusal } from "./demoWallet";
 import { errorMessage, parseSeedText, shortKey } from "./format";
+import { loadMembers, type Member } from "./members";
 import { loadReglamento, type Reglamento } from "./reglamento";
+import { initialSeedText, saveSeed } from "./seed";
 import { ActionsPanel } from "./components/ActionsPanel";
+import { ChainBookPanel } from "./components/ChainBookPanel";
 import { CreatePanel } from "./components/CreatePanel";
 import { ReglamentoPanel, ReglamentoSummary } from "./components/ReglamentoPanel";
 import { StatePanel } from "./components/StatePanel";
 
 type InstalledWallet = { id: string; name: string; icon: string; version: string };
 
+/** Which signer this session holds. Only the demo path adds its own sentence. */
+type WalletKind = "cip30" | "demo";
+
+/** What went wrong reading the natillera, before the chain was asked. */
+type LoadProblem = { readonly kind: "seed" | "missing" | "closed" | "failed"; readonly message: string };
+
 export function App() {
   const [wallets, setWallets] = useState<InstalledWallet[]>([]);
   const [selectedWallet, setSelectedWallet] = useState("");
-  const [wallet, setWallet] = useState<BrowserWallet | null>(null);
+  const [wallet, setWallet] = useState<TxWallet | null>(null);
+  const [walletKind, setWalletKind] = useState<WalletKind | null>(null);
   const [keyHash, setKeyHash] = useState<string | null>(null);
   const [walletNetworkId, setWalletNetworkId] = useState<number | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
 
-  const [seedText, setSeedText] = useState(CONFIGURED_SEED);
+  // The natillera created in this browser comes first; VITE_NATILLERA_SEED is
+  // the fallback for a page opened somewhere that created nothing.
+  const [seedText, setSeedText] = useState(() => initialSeedText(NETWORK, CONFIGURED_SEED));
   const [loaded, setLoaded] = useState<LoadedNatillera | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadProblem, setLoadProblem] = useState<LoadProblem | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,14 +58,18 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   // The rulebook lives in this browser, one document per natillera. It is read
-  // once, keyed by the configured seed; the panel persists later edits under the
-  // seed currently in the field (the single key when there is none yet).
-  const [rulebook, setRulebook] = useState(() => loadReglamento(CONFIGURED_SEED));
+  // once, keyed by the seed the page opens with; the panel persists later edits
+  // under the seed currently in the field (the single key when there is none).
+  const [rulebook, setRulebook] = useState(() => loadReglamento(seedText));
   const [rulebookOpen, setRulebookOpen] = useState(false);
   // "Recuperamos lo que llevaba escrito": true only until the first edit of this
   // visit, so the line describes something that just happened, not ancient history.
   const [recovered, setRecovered] = useState(() => rulebook.restored);
   const reglamento = rulebook.reglamento;
+
+  // The roster as the create form sees it. The rulebook panel owns the capture
+  // and reports every accepted change here, so the readiness line is live.
+  const [roster, setRoster] = useState<Member[]>(() => loadMembers(seedText));
 
   const updateReglamento = (next: Reglamento): void => {
     setRecovered(false);
@@ -54,6 +77,8 @@ export function App() {
   };
 
   const configurationErrors = configErrors();
+  const demoRefusal = demoSignerRefusal(NETWORK);
+  const demoAvailable = wallets.length === 0 && DEMO_MNEMONIC !== "";
 
   useEffect(() => {
     const installed = BrowserWallet.getInstalledWallets();
@@ -61,16 +86,17 @@ export function App() {
     if (installed.length > 0) setSelectedWallet(installed[0]?.id ?? "");
   }, []);
 
-  const readWith = useCallback(async (seed: SeedRef, activeWallet: BrowserWallet | null) => {
+  const readWith = useCallback(async (seed: SeedRef, activeWallet: TxWallet | null) => {
     setLoading(true);
-    setLoadError(null);
+    setLoadProblem(null);
     try {
-      const result = await readNatillera(seed, activeWallet ?? undefined);
-      setLoaded(result);
-      return result;
-    } catch (readError) {
+      const outcome = await readNatilleraOutcome(seed, activeWallet ?? undefined);
+      if (outcome.kind === "loaded") {
+        setLoaded(outcome.loaded);
+        return outcome.loaded;
+      }
       setLoaded(null);
-      setLoadError(errorMessage(readError));
+      setLoadProblem({ kind: outcome.kind, message: outcome.message });
       return null;
     } finally {
       setLoading(false);
@@ -83,22 +109,24 @@ export function App() {
       seed = parseSeedText(seedText);
     } catch (seedError) {
       setLoaded(null);
-      setLoadError(errorMessage(seedError));
+      setLoadProblem({ kind: "seed", message: errorMessage(seedError) });
       return;
     }
     await readWith(seed, wallet);
   }, [seedText, wallet, readWith]);
 
-  // Load once on start when a seed came from the environment, so the page is
-  // useful without a click. Without one, the seed field waits for input.
+  // Load once on start when the field opened with a seed (a created natillera,
+  // or the configured one), so the page is useful without a click.
+  const seedOnOpen = useRef(seedText);
   useEffect(() => {
-    if (CONFIGURED_SEED === "") return;
+    const openingSeed = seedOnOpen.current;
+    if (openingSeed === "") return;
     void (async () => {
       let seed: SeedRef;
       try {
-        seed = parseSeedText(CONFIGURED_SEED);
+        seed = parseSeedText(openingSeed);
       } catch (seedError) {
-        setLoadError(errorMessage(seedError));
+        setLoadProblem({ kind: "seed", message: errorMessage(seedError) });
         return;
       }
       await readWith(seed, null);
@@ -119,6 +147,7 @@ export function App() {
         enabled.getNetworkId(),
       ]);
       setWallet(enabled);
+      setWalletKind("cip30");
       setKeyHash(hash);
       setWalletNetworkId(networkId);
     } catch (connectError) {
@@ -128,8 +157,35 @@ export function App() {
     }
   };
 
+  /**
+   * The demo signer: the same TxWallet the CIP-30 path produces, built from the
+   * mnemonic in this page's configuration. It refuses mainnet itself, so this
+   * handler only has to show the sentence it throws.
+   */
+  const connectDemo = async (): Promise<void> => {
+    setConnecting(true);
+    setWalletError(null);
+    try {
+      const demo = await createDemoWallet({
+        mnemonic: DEMO_MNEMONIC,
+        network: NETWORK,
+        provider: chainProvider(),
+      });
+      const hash = await walletKeyHash(demo);
+      setWallet(demo);
+      setWalletKind("demo");
+      setKeyHash(hash);
+      setWalletNetworkId(NETWORK === "mainnet" ? 1 : 0);
+    } catch (connectError) {
+      setWalletError(errorMessage(connectError));
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   const disconnect = (): void => {
     setWallet(null);
+    setWalletKind(null);
     setKeyHash(null);
     setWalletNetworkId(null);
   };
@@ -143,7 +199,16 @@ export function App() {
     return natilleraFor(parseSeedText(seedText), wallet);
   };
 
-  const run = async (label: string, build: () => Promise<BuiltTx>): Promise<void> => {
+  /**
+   * Build → sign → submit, then say what happened. `afterSubmit` is for a flow
+   * that has more to do once the chain accepted it (create remembers its seed
+   * and reads the natillera it just made) and answers the one line to show.
+   */
+  const run = async (
+    label: string,
+    build: () => Promise<BuiltTx>,
+    afterSubmit?: () => Promise<string | null>,
+  ): Promise<void> => {
     setBusy(label);
     setError(null);
     setNotice(null);
@@ -159,8 +224,12 @@ export function App() {
         return;
       }
       await built.submit();
-      setNotice(`${label} submitted: ${built.txHash}`);
-      await reload();
+      if (afterSubmit !== undefined) {
+        setNotice(await afterSubmit());
+      } else {
+        setNotice(`${label} submitted: ${built.txHash}`);
+        await reload();
+      }
     } catch (actionError) {
       setError(`${label} failed: ${errorMessage(actionError)}`);
     } finally {
@@ -221,35 +290,63 @@ export function App() {
         </header>
 
         {wallet === null ? (
-          <div className="row">
-            {wallets.length === 0 ? (
-              <p className="reason">
-                No CIP-30 wallet found. Install Eternl, Lace or Nami, then reload this page.
-              </p>
-            ) : (
-              <>
-                <select
-                  value={selectedWallet}
-                  onChange={(event) => setSelectedWallet(event.target.value)}
-                  aria-label="Installed wallet"
-                >
-                  {wallets.map((installed) => (
-                    <option key={installed.id} value={installed.id}>
-                      {installed.name}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => void connect()} disabled={connecting}>
-                  {connecting ? "Connecting…" : "Connect wallet"}
-                </button>
-              </>
-            )}
-          </div>
+          <>
+            <div className="row">
+              {wallets.length === 0 ? (
+                <p className="reason">
+                  No CIP-30 wallet found. Install Eternl, Lace or Nami, then reload this page.
+                </p>
+              ) : (
+                <>
+                  <select
+                    value={selectedWallet}
+                    onChange={(event) => setSelectedWallet(event.target.value)}
+                    aria-label="Installed wallet"
+                  >
+                    {wallets.map((installed) => (
+                      <option key={installed.id} value={installed.id}>
+                        {installed.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => void connect()} disabled={connecting}>
+                    {connecting ? "Connecting…" : "Connect wallet"}
+                  </button>
+                </>
+              )}
+            </div>
+
+            {demoAvailable ? (
+              <div className="banner warn" role="status">
+                <p>
+                  La firma de demostración firma con una llave guardada en la configuración
+                  de esta página, así que cualquiera que lea esta página puede usarla. Sirve
+                  solo para una demostración en testnet: un despliegue real debe usar una
+                  billetera CIP-30.
+                </p>
+                {demoRefusal === null ? (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => void connectDemo()}
+                    disabled={connecting}
+                  >
+                    {connecting ? "Conectando…" : "Usar la firma de demostración"}
+                  </button>
+                ) : (
+                  <p className="reason">{demoRefusal}</p>
+                )}
+              </div>
+            ) : null}
+          </>
         ) : (
           <div className="row">
             <p>
               Connected: <code>{shortKey(keyHash ?? "", 10, 8)}</code>{" "}
-              <span className="muted">(network id {walletNetworkId ?? 0})</span>
+              <span className="muted">
+                (network id {walletNetworkId ?? 0}
+                {walletKind === "demo" ? " · firma de demostración" : ""})
+              </span>
             </p>
             <button type="button" className="ghost" onClick={disconnect}>
               Disconnect
@@ -271,8 +368,11 @@ export function App() {
           <h2 id="seed-heading">Natillera</h2>
           <p className="muted">
             A natillera is identified by the seed UTxO its state-token policy was
-            parameterised with. Paste it as <code>txHash#index</code>;{" "}
-            <code>VITE_NATILLERA_SEED</code> prefills this field.
+            parameterised with. Paste it as <code>txHash#index</code>.
+          </p>
+          <p className="muted small">
+            El seed de una natillera creada en este navegador queda guardado aquí, por red;
+            VITE_NATILLERA_SEED es el respaldo cuando no hay ninguno guardado.
           </p>
         </header>
         <div className="row">
@@ -289,7 +389,11 @@ export function App() {
             {loading ? "Reading…" : "Load state"}
           </button>
         </div>
-        {loadError === null ? null : <p className="reason">{loadError}</p>}
+        {loadProblem === null ? null : (
+          <p className={loadProblem.kind === "closed" ? "muted" : "reason"} role="status">
+            {loadProblem.message}
+          </p>
+        )}
       </section>
 
       {rulebook.problem === null ? null : (
@@ -306,11 +410,14 @@ export function App() {
 
       <ReglamentoSummary reglamento={reglamento} onEdit={() => setRulebookOpen(true)} />
 
+      <ChainBookPanel />
+
       {rulebookOpen ? (
         <ReglamentoPanel
           reglamento={reglamento}
           seed={seedText.trim() === "" ? null : seedText.trim()}
           onChange={updateReglamento}
+          onMembersChange={setRoster}
           onClose={() => setRulebookOpen(false)}
         />
       ) : null}
@@ -353,8 +460,14 @@ export function App() {
         connected={wallet !== null}
         hasSeed={seedParses}
         reglamento={reglamento}
+        members={roster}
         onRun={run}
         create={create}
+        onCreated={async () => {
+          saveSeed(NETWORK, seedText);
+          await reload();
+          return "Natillera creada: guardamos su seed en este navegador y ya estamos leyendo su estado.";
+        }}
       />
 
       <footer className="footer muted small">

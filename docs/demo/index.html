@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recorrido E2E — Natillera Familiar</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0d1017;
+        --panel: #151a23;
+        --ink: #e8edf5;
+        --muted: #99a3b3;
+        --accent: #3fd6a8;
+        --line: #232b38;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      header { padding: 20px 24px 8px; }
+      h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: -0.01em; }
+      .sub { color: var(--muted); font-size: 13px; }
+      .player { padding: 0 24px 24px; max-width: 1180px; margin: 0 auto; }
+      .stage {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .stage img { display: block; width: 100%; height: auto; background: #000; }
+      .caption { padding: 14px 16px; border-top: 1px solid var(--line); }
+      .caption h2 { margin: 0 0 4px; font-size: 16px; }
+      .caption p { margin: 0; color: var(--muted); font-size: 14px; }
+      .controls { display: flex; gap: 8px; align-items: center; margin: 14px 0 8px; }
+      button {
+        background: #1d2531; color: var(--ink); border: 1px solid var(--line);
+        border-radius: 8px; padding: 9px 14px; font-size: 14px; min-height: 40px;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) { border-color: var(--accent); }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button.primary { background: var(--accent); color: #06281f; border-color: var(--accent); font-weight: 600; }
+      .meter { flex: 1; display: flex; align-items: center; gap: 10px; }
+      input[type="range"] { flex: 1; accent-color: var(--accent); }
+      .count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      ol.chapters {
+        list-style: none; margin: 12px 0 0; padding: 0;
+        display: grid; gap: 4px; max-height: 320px; overflow: auto;
+      }
+      ol.chapters li button {
+        width: 100%; text-align: left; background: none; border: 1px solid transparent;
+        padding: 7px 10px; border-radius: 8px; color: var(--muted); font-size: 13.5px;
+      }
+      ol.chapters li button[aria-current="true"] {
+        background: #1b232f; color: var(--ink); border-color: var(--line);
+      }
+      .hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+      kbd {
+        background: #1d2531; border: 1px solid var(--line); border-radius: 5px;
+        padding: 1px 5px; font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Recorrido E2E — Natillera Familiar en preprod</h1>
+      <p class="sub" id="meta">Cargando el recorrido…</p>
+    </header>
+
+    <main class="player">
+      <div class="stage">
+        <img id="frame" alt="Captura del paso actual" />
+        <div class="caption">
+          <h2 id="step-title">—</h2>
+          <p id="step-note"></p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="prev" type="button">← Anterior</button>
+        <div class="meter">
+          <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Posición del recorrido" />
+          <span class="count" id="count">0 / 0</span>
+        </div>
+        <button id="next" class="primary" type="button">Siguiente →</button>
+      </div>
+
+      <ol class="chapters" id="chapters"></ol>
+      <p class="hint">
+        Flechas ← → para avanzar y retroceder, <kbd>Inicio</kbd> y <kbd>Fin</kbd> para los extremos.
+        Cada paso es una captura real de la aplicación en preprod, en orden.
+      </p>
+    </main>
+
+    <script>
+      // The manifest is generated when the run is recorded: one entry per step,
+      // with the screenshot, a title and what the step proves. This player is
+      // deliberately dumb: it renders whatever the manifest says.
+      const state = { steps: [], index: 0, base: "" };
+
+      const el = {
+        frame: document.getElementById("frame"),
+        title: document.getElementById("step-title"),
+        note: document.getElementById("step-note"),
+        count: document.getElementById("count"),
+        prev: document.getElementById("prev"),
+        next: document.getElementById("next"),
+        scrub: document.getElementById("scrub"),
+        chapters: document.getElementById("chapters"),
+        meta: document.getElementById("meta"),
+      };
+
+      function render() {
+        const step = state.steps[state.index];
+        if (!step) return;
+        el.frame.src = state.base + step.image;
+        el.frame.alt = step.title;
+        el.title.textContent = step.title;
+        el.note.textContent = step.note || "";
+        el.count.textContent = `${state.index + 1} / ${state.steps.length}`;
+        el.scrub.value = String(state.index);
+        el.prev.disabled = state.index === 0;
+        el.next.disabled = state.index === state.steps.length - 1;
+        for (const button of el.chapters.querySelectorAll("button")) {
+          button.setAttribute(
+            "aria-current",
+            String(Number(button.dataset.index) === state.index),
+          );
+        }
+      }
+
+      function go(index) {
+        state.index = Math.max(0, Math.min(state.steps.length - 1, index));
+        render();
+      }
+
+      el.prev.addEventListener("click", () => go(state.index - 1));
+      el.next.addEventListener("click", () => go(state.index + 1));
+      el.scrub.addEventListener("input", () => go(Number(el.scrub.value)));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") go(state.index - 1);
+        if (event.key === "ArrowRight") go(state.index + 1);
+        if (event.key === "Home") go(0);
+        if (event.key === "End") go(state.steps.length - 1);
+      });
+
+      fetch("manifest.json")
+        .then((response) => response.json())
+        .then((manifest) => {
+          state.steps = manifest.steps;
+          el.meta.textContent = manifest.summary;
+          el.scrub.max = String(state.steps.length - 1);
+          el.chapters.replaceChildren(
+            ...state.steps.map((step, index) => {
+              const item = document.createElement("li");
+              const button = document.createElement("button");
+              button.type = "button";
+              button.dataset.index = String(index);
+              button.textContent = `${index + 1}. ${step.title}`;
+              button.addEventListener("click", () => go(index));
+              item.append(button);
+              return item;
+            }),
+          );
+          render();
+        })
+        .catch((error) => {
+          el.meta.textContent =
+            "No se pudo leer manifest.json: abra esta página desde el repositorio, no con file:// suelto. " +
+            String(error);
+        });
+    </script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { errorMessage, formatAda } from "../format";
+import { errorMessage, formatAda, shortKey } from "../format";
 import {
   copToLovelace,
   formatCop,
@@ -9,10 +9,15 @@ import {
   saveRate,
 } from "../money";
 import {
+  applyDrawnOrder,
+  drawTurnOrder,
   loadMembers,
+  memberKeyHash,
+  membersWithKeys,
   parseMembers,
   saveMembers,
   validateMember,
+  MIN_MEMBERS_ON_CHAIN,
   type Member,
   type MemberRow,
 } from "../members";
@@ -150,11 +155,14 @@ export function ReglamentoPanel({
   reglamento,
   seed,
   onChange,
+  onMembersChange,
   onClose,
 }: {
   reglamento: Reglamento;
   seed: string | null;
   onChange: (next: Reglamento) => void;
+  /** Reports every accepted roster change, so the create form's line is live. */
+  onMembersChange?: (members: Member[]) => void;
   onClose: () => void;
 }) {
   const [step, setStep] = useState(0);
@@ -168,6 +176,8 @@ export function ReglamentoPanel({
   const [pendingRows, setPendingRows] = useState<MemberRow[] | null>(null);
   const [savedLine, setSavedLine] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  /** The sequence the last draw produced, in the order it was drawn. */
+  const [drawnLine, setDrawnLine] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const [importText, setImportText] = useState("");
   const [focusTarget, setFocusTarget] = useState<FieldId | "rate" | null>(null);
@@ -318,7 +328,40 @@ export function ReglamentoPanel({
     touched.current = true;
     setMembers(next);
     saveMembers(seed, next);
+    onMembersChange?.(next);
     if (next.length > 0) onChange({ ...reglamento, socios: next.length });
+  };
+
+  /**
+   * Draw the turn order from crypto.getRandomValues and store it in the roster:
+   * only the members with a key can be in the on-chain order, so only they are
+   * drawn, and the drawn sequence is shown as it came out.
+   */
+  const drawOrder = (): void => {
+    let drawn: Member[];
+    try {
+      drawn = drawTurnOrder(members);
+    } catch (drawError) {
+      setStatus(errorMessage(drawError));
+      return;
+    }
+    if (drawn.length === 0) {
+      setStatus(
+        "No hay ningún socio con llave en la lista: sin llaves no hay turnos que sortear. " +
+          "Pegue las llaves en la cuarta columna.",
+      );
+      return;
+    }
+    setDrawnLine(
+      drawn.map((member, index) => `${String(index + 1)}. ${member.name}`).join(" · "),
+    );
+    setStatus(
+      drawn.length < MIN_MEMBERS_ON_CHAIN
+        ? `Sorteamos ${String(drawn.length)} socio(s) con llave. Una natillera necesita al menos ` +
+            `${String(MIN_MEMBERS_ON_CHAIN)} socios con llave.`
+        : "Orden sorteado y guardado en la lista: la lista quedó en el orden de los turnos.",
+    );
+    applyRoster(applyDrawnOrder(members, drawn));
   };
 
   /** Re-check a row after the user edits it, against the rest of the preview. */
@@ -337,6 +380,7 @@ export function ReglamentoPanel({
           name: patch.name ?? row.name,
           cedula: patch.cedula ?? row.cedula,
           phone: patch.phone ?? row.phone,
+          keyHash: patch.keyHash ?? row.keyHash ?? "",
           problem: null,
         };
         const problem = validateMember(edited, [...members, ...others]);
@@ -359,11 +403,17 @@ export function ReglamentoPanel({
     const clean = pendingRows.filter((row) => row.problem === null);
     const next = [
       ...members,
-      ...clean.map((row) => ({ name: row.name, cedula: row.cedula, phone: row.phone })),
+      ...clean.map((row) => ({
+        name: row.name,
+        cedula: row.cedula,
+        phone: row.phone,
+        ...((row.keyHash ?? "") === "" ? {} : { keyHash: memberKeyHash(row) }),
+      })),
     ];
     applyRoster(next);
     setPendingRows(null);
     setPasteText("");
+    setDrawnLine(null);
     setStatus(
       clean.length === 1
         ? "Se agregó 1 socio a la lista."
@@ -515,9 +565,11 @@ export function ReglamentoPanel({
                 members={members}
                 pasteText={pasteText}
                 pendingRows={pendingRows}
+                drawnLine={drawnLine}
                 onPasteText={setPasteText}
                 onRead={readPaste}
                 onAdd={addPending}
+                onDraw={drawOrder}
                 onDropPending={() => {
                   setPendingRows(null);
                   setStatus(null);
@@ -528,9 +580,10 @@ export function ReglamentoPanel({
                     current === null ? current : current.filter((row) => row.line !== line),
                   )
                 }
-                onRemoveMember={(index) =>
-                  applyRoster(members.filter((_, position) => position !== index))
-                }
+                onRemoveMember={(index) => {
+                  setDrawnLine(null);
+                  applyRoster(members.filter((_, position) => position !== index));
+                }}
               />
             ) : null}
 
@@ -807,9 +860,11 @@ function RosterCapture({
   members,
   pasteText,
   pendingRows,
+  drawnLine,
   onPasteText,
   onRead,
   onAdd,
+  onDraw,
   onDropPending,
   onEditRow,
   onDropRow,
@@ -818,9 +873,12 @@ function RosterCapture({
   members: readonly Member[];
   pasteText: string;
   pendingRows: readonly MemberRow[] | null;
+  /** The sequence the last draw produced, or null when nothing was drawn. */
+  drawnLine: string | null;
   onPasteText: (text: string) => void;
   onRead: () => void;
   onAdd: () => void;
+  onDraw: () => void;
   onDropPending: () => void;
   onEditRow: (line: number, patch: Partial<Member>) => void;
   onDropRow: (line: number) => void;
@@ -828,6 +886,7 @@ function RosterCapture({
 }) {
   const clean = pendingRows?.filter((row) => row.problem === null).length ?? 0;
   const broken = (pendingRows?.length ?? 0) - clean;
+  const withKeys = membersWithKeys(members).length;
 
   return (
     <div className="roster">
@@ -839,14 +898,18 @@ function RosterCapture({
           value={pasteText}
           spellCheck={false}
           placeholder={
-            "Un nombre por línea, o Nombre, cédula, teléfono\nAna Gómez, 12345678, 3001234567\nBeto Ruiz; 87654321; 3109876543"
+            "Un nombre por línea, o Nombre, cédula, teléfono, llave\n" +
+            "Ana Gómez, 12345678, 3001234567, 4f6b… (56 hex)\n" +
+            "Beto Ruiz; 87654321; 3109876543"
           }
           onChange={(event) => onPasteText(event.target.value)}
         />
       </label>
       <p className="muted small">
-        Sirve lo que ya tiene: una línea por persona, o las tres columnas separadas por coma,
-        punto y coma o tabulación (así se pega desde Excel o WhatsApp).
+        Sirve lo que ya tiene: una línea por persona, o las columnas separadas por coma,
+        punto y coma o tabulación (así se pega desde Excel o WhatsApp). La cuarta columna es
+        la llave del socio: 56 caracteres hexadecimales. Un socio sin llave queda como socio
+        del libro y no puede usarse en la cadena.
       </p>
       <div className="row">
         <button type="button" onClick={onRead} disabled={pasteText.trim() === ""}>
@@ -880,6 +943,7 @@ function RosterCapture({
                 <th scope="col">Nombre</th>
                 <th scope="col">Cédula</th>
                 <th scope="col">Teléfono</th>
+                <th scope="col">Llave (56 hex)</th>
                 <th scope="col">Estado</th>
               </tr>
             </thead>
@@ -911,6 +975,15 @@ function RosterCapture({
                     />
                   </td>
                   <td>
+                    <input
+                      aria-label={`Llave de la línea ${String(row.line)}`}
+                      spellCheck={false}
+                      value={row.keyHash ?? ""}
+                      placeholder="opcional"
+                      onChange={(event) => onEditRow(row.line, { keyHash: event.target.value })}
+                    />
+                  </td>
+                  <td>
                     {row.problem === null ? (
                       <span className="yes">Listo</span>
                     ) : (
@@ -931,7 +1004,22 @@ function RosterCapture({
 
       <h4 className="roster-title">
         Socios en la lista: {members.length}
+        {" · "}con llave: {withKeys}
       </h4>
+      <div className="row">
+        <button type="button" className="ghost" onClick={onDraw} disabled={withKeys === 0}>
+          Sortear el orden de los turnos
+        </button>
+        <span className="muted small">
+          Solo entran al sorteo los socios con llave: el orden de los turnos es una regla que
+          el contrato sí verifica.
+        </span>
+      </div>
+      {drawnLine === null ? null : (
+        <p className="muted small" role="status">
+          Orden sorteado: {drawnLine}
+        </p>
+      )}
       {members.length === 0 ? (
         <p className="muted small">Todavía no hay socios. Pegue la lista o escriba el número abajo.</p>
       ) : (
@@ -942,27 +1030,38 @@ function RosterCapture({
               <th scope="col">Nombre</th>
               <th scope="col">Cédula</th>
               <th scope="col">Teléfono</th>
+              <th scope="col">Llave</th>
               <th scope="col">Orden</th>
             </tr>
           </thead>
           <tbody>
-            {members.map((member, index) => (
-              <tr key={`${member.name}:${String(index)}`}>
-                <td>{index + 1}</td>
-                <td>{member.name}</td>
-                <td>{member.cedula === "" ? "—" : member.cedula}</td>
-                <td>{member.phone === "" ? "—" : member.phone}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="ghost small-button"
-                    onClick={() => onRemoveMember(index)}
-                  >
-                    Quitar
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {members.map((member, index) => {
+              const keyHash = memberKeyHash(member);
+              return (
+                <tr key={`${member.name}:${String(index)}`}>
+                  <td>{index + 1}</td>
+                  <td>{member.name}</td>
+                  <td>{member.cedula === "" ? "—" : member.cedula}</td>
+                  <td>{member.phone === "" ? "—" : member.phone}</td>
+                  <td title={keyHash === "" ? undefined : keyHash}>
+                    {keyHash === "" ? (
+                      <span className="muted small">Sin llave (socio del libro)</span>
+                    ) : (
+                      <code>{shortKey(keyHash, 8, 6)}</code>
+                    )}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="ghost small-button"
+                      onClick={() => onRemoveMember(index)}
+                    >
+                      Quitar
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

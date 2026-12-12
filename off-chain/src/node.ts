@@ -63,10 +63,10 @@ export type EnvResult =
   | { ok: false; missing: string[] };
 
 /**
- * Load configuration from the environment. Reads the given dotenv files (the
- * shared `../.env` for CARDANO_NETWORK + the infrastructure connection details,
- * and the gitignored `.env.local` for secrets) without overriding anything
- * already set in `process.env`.
+ * Load configuration from the environment. Reads the single root `../.env` —
+ * the project's one configuration file, holding the connection details and the
+ * secrets alike — without overriding anything already set in `process.env`.
+ * A missing file is not an error: the process environment may carry the values.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
  * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
@@ -78,12 +78,8 @@ export type EnvResult =
  * instead of through the provider. Fetching still goes through the provider,
  * because a Submit API cannot index UTxOs.
  */
-export function loadEnv(
-  envFiles = ["../.env", ".env.local", ".env"],
-): EnvResult {
-  for (const path of envFiles) {
-    if (existsSync(path)) loadDotenv({ path, override: false });
-  }
+export function loadEnv(envFile = "../.env"): EnvResult {
+  if (existsSync(envFile)) loadDotenv({ path: envFile, override: false });
 
   const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
   const mnemonicRaw = process.env.MNEMONIC ?? "";

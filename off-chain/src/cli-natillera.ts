@@ -26,8 +26,8 @@ import {
 //
 // `members`, `order` and `signers` are comma-separated verification key hashes;
 // the token `me` stands for the wallet's own payment key. `-` as `<order>` means
-// the members' order. Secrets come from loadEnv() (the shared ../.env and the
-// gitignored .env.local), never from the command line.
+// the members' order. Secrets come from loadEnv() (the single gitignored
+// ../.env), never from the command line.
 //
 // The state token policy is parameterised by one seed UTxO, so the seed is the
 // natillera's identity: `create` records it in natillera.json (public chain
@@ -51,7 +51,7 @@ function requireEnv(): GiftCardEnv {
   const env = loadEnv();
   if (!env.ok) {
     throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. See .env.example.`,
+      `Missing required configuration: ${env.missing.join(", ")}. See the .env reference in ../README.md.`,
     );
   }
   return env.env;

@@ -16,7 +16,7 @@ These invariants are what let the components compose. Preserve them in any chang
 
 1. **Blueprint is the on-chain → off-chain contract.** The `on-chain/` component's `build` writes the CIP-57 Plutus blueprint to **`blueprint/plutus.json`**. Every other component reads that file — never reach into the on-chain source to get script bytes or parameter shapes.
 2. **`plutus.json` may be absent.** It only exists after an on-chain `build`. Consumers must **degrade gracefully** when it is missing, not crash.
-3. **`.env` is the connection seam — never hand-wire it.** Whichever component provisions a local endpoint writes the standard vars (`INDEXER_URL`, `OGMIOS_URL`, `NODE_SOCKET_PATH`, …) into the root `.env` during its `dev`. Consumers read those keys and **fall back gracefully when blank** (e.g. to a public provider). Do not add bespoke cross-component config; react to the presence of a key, never to which tool set it.
+3. **`.env` is the connection seam — never hand-wire it.** Whichever component provisions a local endpoint writes the standard vars (`INDEXER_URL`, `OGMIOS_URL`, `NODE_SOCKET_PATH`, …) into the root `.env` during its `dev`. Consumers read those keys and **fall back gracefully when blank** (e.g. to a public provider). Do not add bespoke cross-component config; react to the presence of a key, never to which tool set it. The root `.env` is also the project's only configuration file: it holds the secrets (`MNEMONIC`, `DEMETER_API_KEY`, `SUBMIT_API_KEY`) too, which is why it is **gitignored** — never commit it. Its template is the dotenv block in `README.md` (*Environment variables*).
 4. **Every component is standalone and composable.** Each component `Justfile` exposes `build`, `test`, `clean` and must succeed on its own. `dev` is **optional and per-component** (only where a real watch/daemon/devnet mode exists) and is **never** aggregated at the top level.
 5. **Components talk to the contract, not to each other.** There is no direct dependency between, say, `off-chain/` and `on-chain/` — only through `blueprint/` and `.env`.
 
@@ -26,7 +26,7 @@ These invariants are what let the components compose. Preserve them in any chang
 natillera-familiar/
 ├── Justfile                    # Top-level task orchestration (build/test/clean)
 ├── AGENTS.md / CLAUDE.md       # This guidance
-├── .env                        # Shared connection vars (the .env seam)
+├── .env                        # Single config file: connection vars + secrets (gitignored)
 ├── on-chain/                   # Aiken — validators / smart-contract logic (produces the blueprint)
 ├── off-chain/                  # MeshJS — transaction building & submission
 ├── devnet/                     # Yaci DevKit — local throwaway chain

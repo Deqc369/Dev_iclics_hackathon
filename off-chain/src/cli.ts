@@ -43,7 +43,7 @@ async function printStatus(): Promise<void> {
 
   const env = loadEnv();
   if (!env.ok) {
-    console.log("To submit transactions, set the following (see .env.example):");
+    console.log("To submit transactions, set the following (see the .env reference in ../README.md):");
     for (const key of env.missing) console.log(`  - ${key}`);
     return;
   }
@@ -78,7 +78,7 @@ function requireEnv(): GiftCardEnv {
   if (!env.ok) {
     throw new Error(
       `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
+        "See the .env reference in ../README.md.",
     );
   }
   return env.env;

@@ -46,8 +46,8 @@ unpause: _install
 
 # Create a gift card: mint a token and lock <lovelace> at the script address.
 # Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
+# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see the
+# `.env` reference in ../README.md.
 create token lovelace: _install
     npx tsx src/cli.ts create {{token}} {{lovelace}}
 
@@ -101,8 +101,8 @@ natillera-close: _install
 # loadEnv() resolves — a local devnet (INDEXER_URL) or a public network through
 # Demeter (DEMETER_API_KEY) — with no faucet. Reuses settings.json when it
 # exists, creates a card, pauses, requires redeem to fail, unpauses, requires
-# redeem to succeed. Needs a funded wallet and a live provider key; see
-# .env.example. See scripts/live-smoke.sh.
+# redeem to succeed. Needs a funded wallet and a live provider key; see the
+# `.env` reference in ../README.md. See scripts/live-smoke.sh.
 smoke: _install
     sh scripts/live-smoke.sh
 

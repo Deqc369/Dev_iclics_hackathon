@@ -23,7 +23,8 @@ import { launchSettings, ProtocolSettings } from "./settings.js";
 // in `.test.ts`, so it is excluded from the library build (tsconfig) and never
 // reaches the importable package.
 
-for (const path of ["../.env", ".env.local", ".env"]) {
+// One configuration file: the root .env (see README, "Environment variables").
+for (const path of ["../.env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
 }
 

@@ -18,7 +18,7 @@ Built for the Cardano DevX Hackathon 2026 by this team.
 | **The audit** | [`docs/auditoria.md`](docs/auditoria.md) — what is broken, ranked, and what was deliberately not patched |
 | **Security** | [`SECURITY.md`](SECURITY.md) — what holds the money and what is known to be missing |
 | **The protocol** | [`spec/natillera.md`](spec/natillera.md) — actors, datum, redeemers, invariants I1–I15 |
-| **The pitch** | [`docs/pitch.pdf`](docs/pitch.pdf) |
+| **The pitch** | [`docs/pitch.pdf`](docs/pitch.pdf) — and the twenty-minute script in [`docs/pitch-script.md`](docs/pitch-script.md) |
 
 ## Architecture
 

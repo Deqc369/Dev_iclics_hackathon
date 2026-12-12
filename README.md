@@ -169,6 +169,14 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `just build` and `just test` on Ubuntu with the same Aiken version pinned in `on-chain/aiken.toml`, plus JDK 21 and Yaci DevKit. It sets `CARDANO_INIT_REQUIRE_DEVNET=1`, which turns the template's graceful "no devnet, skip the test" path into a hard failure — a green run proves the devnet actually started and the end-to-end round-trip ran.
 
+## Documentation map
+
+| Document | What it is |
+|---|---|
+| [`spec/natillera.md`](spec/natillera.md) | The protocol contract: actors, datum, validators, invariants I1–I11 |
+| [`docs/pitch.html`](docs/pitch.html) · [`.pdf`](docs/pitch.pdf) | The business deck |
+| [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
+
 ## Deployed on preprod
 
 A complete cycle has been run against `cardano-preprod`, with the validator enforcing every rule at each step. This is the deployment to look at; the addresses are the proof, the transaction trail is the audit.

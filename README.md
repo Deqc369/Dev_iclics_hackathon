@@ -169,6 +169,42 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `just build` and `just test` on Ubuntu with the same Aiken version pinned in `on-chain/aiken.toml`, plus JDK 21 and Yaci DevKit. It sets `CARDANO_INIT_REQUIRE_DEVNET=1`, which turns the template's graceful "no devnet, skip the test" path into a hard failure — a green run proves the devnet actually started and the end-to-end round-trip ran.
 
+## Deployed on preprod
+
+A complete cycle has been run against `cardano-preprod`, with the validator enforcing every rule at each step. This is the deployment to look at; the addresses are the proof, the transaction trail is the audit.
+
+| | |
+|---|---|
+| Network | `cardano-preprod` |
+| Natillera state address | `addr_test1wpfpun7g9q8sug7zvka60cunte7kfpsmtm8art0eeg6fk6ceazr75` |
+| `natillera.spend` script hash | `521e4fc8280f0e23c265bba7e3935e7d64861b5ecfd1adf9ca349b6b` |
+| State token policy id | `28155645b70b4d07f9f7856ca6048369d9d604f9da4ae29591518cde` |
+| State token asset name | `natillera` |
+| Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
+| Seed UTxO (natillera identity) | `177a74463da2dd645fbf45b73a54d208aa36c5f480345dd884ba90fb2f66669e#1` |
+
+### The run, transaction by transaction
+
+| Step | Transaction |
+|---|---|
+| Create (mint state token, lock 5 ADA rent buffer) | `d5db380fa02d4cd73a25bd4e6bdc9bb6d3c570d873435c85e513ceea945c88e3` |
+| Round 1 contributions (3) | `69a350a1…`, `bcfdaa81…`, `a4135056…` |
+| Round 1 collect — organizer paid 30 ADA | `033fadbe8480d5f90eb2797427e800bab49616128ef43b35df60f22b6fd3526c` |
+| Round 2 contributions (3) | `bf2c1cf3…`, `0c7887f3…`, `c50ade50…` |
+| Round 2 collect — member B paid 30 ADA | `adf158626786f898f17e0063e317096ae8be5f55725f1d0a4871132365fb1ef3` |
+| Round 3 contributions (3) | `d732c086…`, `d6ccbdb6…`, `0eebe706…` |
+| Round 3 collect — member C paid 30 ADA | `a920f625dd52353512a2ad9ee1cd5d0c1cd4333c9b508725a38cba766e912d7d` |
+| Close — token burned, rent returned | `4e0d26b329d8774371e6b573dd88d09236c63ef7cc60420b54ee17f5a7fa84e3` |
+
+Every member collected exactly once, each payout was exactly `contribution x members - commission`, and no transaction could have paid anyone else.
+
+### Two things this run taught us, both fixed
+
+The chain found what the tests could not. Both are worth reading before trusting any similar design:
+
+1. **Exact change can fall below the minimum UTxO.** `Cobrar` must leave exactly `pot - payout - fee` at the script, but the datum grows by one key hash each round, so the coin that output needs goes up too. With a minimal state UTxO the first collect is impossible. Fixed by seeding a 5 ADA rent buffer at create, returned at close.
+2. **`collected` is newest-first.** `list.push` in aiken-lang/stdlib v4 prepends, so the validator expects the payee at the head of the list. The builder appended, which agreed only while the list was empty: round 1 passed and round 2 was rejected. Fixed in the builder, because the script hash is the state address's payment credential and changing the validator would have stranded the funded UTxO.
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:

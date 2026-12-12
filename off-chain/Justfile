@@ -72,6 +72,8 @@ natillera-status: _install
 # Create the natillera: mint the state token from a wallet seed UTxO and lock
 # the initial state. <contribution> is lovelace per member per round and
 # <commissionBps> is 0..1000 (0%–10%). At least 3 unique members are required.
+# v3: the validator is parameterised by the Settings script hash, so run
+# `settings-init` first (it writes settings.json).
 natillera-create members order contribution commissionBps: _install
     npx tsx src/cli-natillera.ts create {{members}} {{order}} {{contribution}} {{commissionBps}}
 
@@ -81,7 +83,8 @@ natillera-contribute: _install
     npx tsx src/cli-natillera.ts contribute
 
 # Collect (Cobrar): pay the current turn `contribution * members - commission`
-# and advance the round. Refused until every member has paid.
+# and advance the round. Refused until every member has paid, and refused by the
+# validator while the protocol is paused (`just -f off-chain/Justfile pausar`).
 natillera-collect: _install
     npx tsx src/cli-natillera.ts collect
 
@@ -96,6 +99,18 @@ natillera-reorder order signers="": _install
 # remaining pot to the organizer. Refused while a round is still open.
 natillera-close: _install
     npx tsx src/cli-natillera.ts close
+
+# Pause the protocol (v3): propose pause_protocol = true through the
+# contracts-library Settings instance, wait out its apply delay, then apply it.
+# While paused the natillera validator rejects `Cobrar`, so no pot is paid out;
+# contributions, reorders, cancels and the close keep working. Needs
+# settings.json (`settings-init`) — the natillera is parameterised by it.
+pausar: _install
+    npx tsx src/cli-natillera.ts pausar
+
+# Resume the protocol: propose + apply pause_protocol = false.
+reanudar: _install
+    npx tsx src/cli-natillera.ts reanudar
 
 # Alertas: read the natillera in natillera.json (plus any seeds given as
 # arguments) and print, one line per fact, what needs attention: the open round,

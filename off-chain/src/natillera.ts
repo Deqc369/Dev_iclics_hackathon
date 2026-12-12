@@ -42,9 +42,12 @@ import { type SettingsDeployment, settingsRefFor } from "./settings.js";
 //   • `state_token` (mint)  — parameterised by the seed UTxO. It mints the one
 //     state token when that UTxO is spent (I2: one-shot), and burns it in
 //     `Cerrar` (I1).
-//   • `natillera` (spend)   — parameterised by that policy id. Its datum is the
-//     whole club (roster, order, round, who paid, who collected); its redeemer
-//     is what a spend may do: Aportar | Cobrar | Reordenar | Cerrar.
+//   • `natillera` (spend)   — parameterised by that policy id, the seed, and the
+//     contracts-library Settings script hash. Its datum is the whole club
+//     (roster, order, round, who paid, who collected); its redeemer is what a
+//     spend may do: Aportar | Cobrar | Reordenar | Cerrar | Cancelar, and
+//     `Cobrar` also reads `pause_protocol` from a Settings reference input (v3)
+//     and refuses to pay the pot while it is `True`.
 //
 // The datum and redeemer encodings below are the CIP-57 blueprint's: the field
 // order of `natillera/Natillera` and the constructor indices of
@@ -1457,6 +1460,9 @@ export class NatilleraContract {
 
   /** The state UTxO: the one output at the state address holding the token. */
   async findStateUtxo(): Promise<UTxO> {
+    // v3: the state address is parameterised by the Settings script hash, so
+    // without that instance there is no address to look at.
+    this.requireSettings();
     const utxos = await this.provider.fetchAddressUTxOs(
       this.scripts.stateAddress,
       this.scripts.stateTokenUnit,
@@ -1508,6 +1514,11 @@ export class NatilleraContract {
           "Create it with the seed the other commands will use.",
       );
     }
+
+    // v3: fail closed before building. A natillera created under a different
+    // Settings script hash is a different address, and one created without a
+    // Settings instance could never be collected from.
+    this.requireSettings();
 
     const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
     const seedUtxo = utxos.find(
@@ -1591,8 +1602,19 @@ export class NatilleraContract {
   /**
    * Collect (`Cobrar`): pay the current turn `contribution * n - commission`,
    * pay the organizer the commission when non-zero, and keep the rest locked.
+   *
+   * v3: the Settings UTxO is attached as a reference input and the validator
+   * refuses the payout while `pause_protocol` is `True`. There is no pause check
+   * here on purpose: the reference is fetched, not interpreted, so a stale local
+   * copy of the flag can never decide whether the pot moves. Without a
+   * configured Settings reference this refuses instead of building a transaction
+   * the validator would reject.
    */
   async collect(): Promise<BuiltTx> {
+    // v3: the Settings reference is what `Cobrar` reads. Refuse before touching
+    // the wallet: a `Cobrar` without it is rejected by the validator.
+    const settings = this.requireSettings();
+    const settingsUtxo = await this.settingsUtxo(settings);
     const { utxo, state, lovelace } = await this.readState();
     const { payee, commission, payout, pot, next } = validateCollect(state);
     const change = lovelace - payout - commission;
@@ -1612,6 +1634,8 @@ export class NatilleraContract {
 
     const parts = [
       this.stateSpend(utxo, cobrarRedeemer()),
+      // v3: the Settings UTxO rides along as a REFERENCE input: read, not spent.
+      settingsReferencePart(settingsUtxo),
       output({
         address: this.addressFor(payee),
         value: { lovelace: payout },

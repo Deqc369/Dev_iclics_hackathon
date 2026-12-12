@@ -1,4 +1,4 @@
-# Natillera protocol — version 2
+# Natillera protocol — version 3
 
 A **natillera** is a rotating savings club: a fixed group contributes a fixed
 amount every round, and each round one member takes the whole pot. It runs today
@@ -6,7 +6,9 @@ on paper and on trust — a notebook and someone's word. This protocol keeps the
 same social model and removes the things trust was paying for: nobody can walk
 away with the pot, the record of who paid is public, and — since version 2 —
 **the turn order is drawn by the contract and a member who stops paying no longer
-freezes everyone else's money.**
+freezes everyone else's money.** Since version 3 the payout can also be
+**stopped by the [contracts-library](https://github.com/input-output-hk/contracts-library)
+`Settings` protocol's pause flag** while something is investigated.
 
 The keeper of the notebook — the **organizer** — keeps its role: it proposes the
 order of turns (it may only change it before the first collect and only with the
@@ -26,8 +28,8 @@ consent of everyone it moves). It never holds the money.
   It is minted once, when the natillera is created, and every later transaction
   that touches the state carries exactly that one token. It is the handle that
   makes "the natillera" a single object on chain.
-  Its asset name is **`natillera2`** — the version suffix is what keeps a v2
-  natillera from ever being confused with a v1 one (see *Versions and
+  Its asset name is **`natillera3`** — the version suffix is what keeps a v3
+  natillera from ever being confused with a v2 or v1 one (see *Versions and
   migration*).
 - **Pot**: lovelace locked at the validator address. The protocol is lovelace
   only; nothing in the design depends on that.
@@ -62,7 +64,7 @@ consent of everyone it moves). It never holds the money.
 
 | | |
 |---|---|
-| Parameters | `state_token: PolicyId`, `seed: OutputReference` |
+| Parameters | `state_token: PolicyId`, `seed: OutputReference`, `settings_policy: PolicyId`, `settings_token_name: AssetName` |
 | Datum | `Natillera` (see below) |
 | Redeemer | `Aportar { commitment }` (0) \| `Cobrar` (1) \| `Reordenar { order }` (2) \| `Cerrar` (3) \| `Cancelar` (4) |
 
@@ -176,9 +178,17 @@ contribution is order-agnostic and every test fixture happened to use one order.
 |---|---|
 | Inputs | the state UTxO |
 | Outputs | the pot to the current turn, the commission to the organizer (only when non-zero), a change output back to the validator |
-| Reference inputs | the Settings UTxO (phase 2, see below) |
+| Reference inputs | the contracts-library `Settings` UTxO (required, v3) |
 
-Valid when: every member has contributed this round; the payee address is the
+Valid when **the protocol is not paused**: the reference input that holds the
+settings NFT (under `settings_policy` / `settings_token_name`, both script
+parameters) must decode to `ProtocolSettings { pause_protocol: False }`. A
+missing reference input, a reference input that is not the Settings UTxO, and a
+malformed Settings datum all **fail closed** — the pot only moves on positive
+evidence that the protocol is live. Both parameters come from the compiled
+script, so a caller cannot choose a Settings instance that suits it.
+
+And: every member has contributed this round; the payee address is the
 public key of `order[round - 1]`; that member is not in `collected`; the payee
 receives exactly `contribution * length(members) - commission`; the commission
 is exactly `contribution * length(members) * commission_bps / 10000` and is paid
@@ -376,6 +386,13 @@ beside the validator in `giftcard.ak`; there is no separate test module.
   not configuration, it does not travel on chain, and it never overrides the
   roster. A natillera configured with 10 members and created with 3 has 3
   members.
+- **I16 — A pause stops the payout, never the money (v3).** `Cobrar` reads
+  `pause_protocol` from the contracts-library `Settings` UTxO named by the
+  script's own parameters, and requires it to be `False`; a missing, foreign or
+  malformed Settings reference fails closed. `Aportar`, `Reordenar`, `Cerrar` and
+  `Cancelar` do not read Settings at all: a pause can never prevent a member from
+  paying, from getting its bond back at `Cerrar`, or from refunding a deadlocked
+  round with `Cancelar`.
 
 ## Versions and migration (M6)
 
@@ -383,19 +400,28 @@ beside the validator in `giftcard.ak`; there is no separate test module.
 |---|---|---|
 | v1 | `natillera` | — (invoice-order club: exact payout, exact change, I11) |
 | v2 | `natillera2` | C1 deadlock, C2 draw, A1 reorder, A3 bond |
+| v3 | `natillera3` | Phase 2: `Cobrar` gated by the contracts-library `Settings` pause flag |
 
 The script is immutable, so a new rule set means a new script hash, a new state
 address and a new natillera. The asset name carries the version so the two can
-never be confused: a v2 builder derives `policyId + "natillera2"`, a v1 state
-UTxO holds `policyId + "natillera"`, and neither will ever look at the other's
-UTxO — the token names do not collide even for the same seed.
+never be confused: a v3 builder derives `policyId + "natillera3"`, a v2 state
+UTxO holds `policyId + "natillera2"` and a v1 one `policyId + "natillera"`, and
+none of them will ever look at another's UTxO — the token names do not collide
+even for the same seed.
+
+v3 also changes the *spend* validator's parameters (it gains the Settings script
+hash and NFT name), so its script hash and state address differ from v2 even
+before the asset name is considered. A v3 natillera additionally needs a live
+Settings instance (`just -f off-chain/Justfile settings-init`); the deployment
+saved in `settings.json` is part of the natillera's identity.
 
 Rules for a migration:
 
-1. A v1 natillera finishes under v1. v2 does not move, adopt or drain v1 state;
-   the deployed v1 script is the only thing that can spend a v1 state UTxO.
-2. A v2 natillera starts from a **fresh seed UTxO**. Reusing the seed of a v1
-   natillera is impossible anyway: the seed was consumed to mint the v1 token.
+1. A v1 natillera finishes under v1 and a v2 under v2. v3 does not move, adopt
+   or drain older state; the deployed older script is the only thing that can
+   spend an older state UTxO.
+2. A new version starts from a **fresh seed UTxO**. Reusing the seed of an older
+   natillera is impossible anyway: the seed was consumed to mint its token.
 3. The members, the contribution and the commission of the new club are a new
    decision, taken by the members — nothing is inherited silently. In particular
    the v2 bond and round duration are new parameters, and the v2 order is drawn
@@ -405,12 +431,14 @@ Rules for a migration:
    the same seed, so pointing a v2 tool at a v1 club fails loudly ("no state UTxO
    found") instead of building a transaction against the wrong rules.
 
-## Phase 2 (not in the MVP)
+## Phase 2 (partly done)
 
-- **Emergency pause through contracts-library `Settings`.** `Cobrar` reads
-  `pause_protocol` from a reference input; while it is `True`, no pot is paid out
-  (contributions continue). This reuses the instance the generated project already
-  ships instead of inventing a second admin mechanism.
+- **Emergency pause through contracts-library `Settings`** — **done in v3.**
+  `Cobrar` reads `pause_protocol` from a reference input; while it is `True`, no
+  pot is paid out and every other redeemer keeps working (contributions, reorder,
+  cancel and close are unaffected), so a pause can never trap money. It reuses
+  the instance the generated project already ships instead of inventing a second
+  admin mechanism. See I16.
 - **Replacing a defaulter instead of cancelling.** `Cancelar` closes the club;
   `Reemplazar { saliente, entrante }` would let a member sell its turn and its
   history to a newcomer and keep the club running.

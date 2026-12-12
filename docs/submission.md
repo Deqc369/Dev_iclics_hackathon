@@ -45,6 +45,21 @@ registros.
   18:00 UTC**. Es el único cambio posterior a la entrega que se considera.
 - Estado actual: `docs/pitch.pdf` ya está versionado.
 
+El deck existe en dos idiomas y sale de una sola fuente:
+
+| Archivo | Qué es |
+|---|---|
+| `docs/pitch.html` | deck en inglés, escrito a mano, con una clave `data-i18n` por cadena |
+| `docs/pitch.i18n.json` | el español de cada clave |
+| `docs/pitch.es.html` | **generado** — no se edita a mano |
+| `docs/pitch.pdf` · `docs/pitch.es.pdf` | los dos PDF, 9 páginas cada uno |
+
+Para cambiarlo: se edita `docs/pitch.html` y la clave nueva se agrega al JSON;
+después `node tools/build-pitch.mjs` reescribe el deck en español y los dos PDF. Si
+falta una clave en español, el build **falla** y nombra la clave y la diapositiva:
+nunca cae en inglés en silencio. El deck en español se usa en la llamada; el
+PDF en inglés queda en el repositorio.
+
 ## 5. Después
 
 | Cuándo | Qué |

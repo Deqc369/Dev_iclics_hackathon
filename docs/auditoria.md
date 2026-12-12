@@ -39,6 +39,7 @@ Esta sección se agregó después de la revisión, para que el documento no enve
 | **B1** polvo del cierre al organizador | **Cerrado en v2** | `Cerrar` paga a cada socio su bono y sólo el resto al organizador |
 | **B2** comisión inmutable | **Aceptado** | decisión de seguridad deliberada |
 | **B3** token no transferible | **Aceptado** | con M6 el camino es una natillera nueva y una tabla de migración |
+| **Pausa de emergencia (fase 2)** | **Cerrada en v3** | `Cobrar` lee `pause_protocol` de una referencia a contracts-library `Settings` y falla cerrado; aportar y cancelar siguen funcionando con la pausa puesta. Probado en preprod: aportes 3/3, pausa, cobro rechazado por el script (`c858a5ee…`), reanudar, cobro aceptado (`074ae2e4…`) |
 | **B4** sin alertas | **Pendiente** | el plazo de la ronda ya vive en el datum, así que un job puede leerlo y avisar; no se implementó |
 | **B5** interfaz mezclada | **Cerrado** | un diccionario de 455 claves por idioma, español por defecto, con selector persistido; un test exige que los dos diccionarios tengan exactamente las mismas claves |
 

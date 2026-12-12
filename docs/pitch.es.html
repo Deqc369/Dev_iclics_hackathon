@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<!-- GENERATED FILE — do not edit by hand.
+     Source: docs/pitch.html + docs/pitch.i18n.json
+     Rebuild: node tools/build-pitch.mjs -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="doc.title">Natillera Familiar — Cardano DevX Hackathon 2026</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+
+  :root {
+    --ink: #111d25;
+    --ink-raised: #17242d;
+    --bone: #e9e7e0;
+    --muted: #949da1;
+    --accent: #9af47b;
+    --line: #253742;
+    --line-bright: #344a57;
+    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "Instrument Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    --mono: "Martian Mono", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0b141a;
+    color: var(--bone);
+    font-family: var(--sans);
+    font-size: 10pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .slide {
+    position: relative;
+    width: 297mm;
+    height: 210mm;
+    padding: 15mm 18mm 10mm;
+    background: var(--ink);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .slide:last-of-type { page-break-after: auto; break-after: auto; }
+
+  @media screen {
+    body { padding: 10mm 0; background: #0b141a; }
+    .slide { margin: 0 auto 8mm; }
+  }
+  @media print {
+    html, body { background: #fff; }
+    .slide { margin: 0; }
+  }
+
+  /* ---------- type ---------- */
+
+  .kicker {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 7.2pt;
+    font-weight: 500;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .kicker .idx { color: var(--accent); }
+  .kicker .sep { color: var(--line-bright); padding: 0 .4em; }
+
+  h1, h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    margin: 0;
+  }
+  h1 { font-size: 60pt; line-height: .96; letter-spacing: -1.5px; }
+  h2 { font-size: 34pt; line-height: 1.04; letter-spacing: -1px; }
+
+  .deck {
+    margin: 4mm 0 0;
+    font-size: 11pt;
+    line-height: 1.45;
+    color: var(--muted);
+    max-width: 208mm;
+  }
+
+  .hd { padding-bottom: 5.5mm; border-bottom: .8pt solid var(--line); margin-bottom: 8mm; }
+  .hd .kicker { margin-bottom: 4mm; }
+
+  .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+  .mono { font-family: var(--mono); }
+
+  .claim {
+    font-family: var(--serif);
+    font-size: 17pt;
+    line-height: 1.14;
+    letter-spacing: -.2px;
+    margin: 0 0 2mm;
+  }
+  .copy { margin: 0; font-size: 9.6pt; line-height: 1.55; color: var(--muted); }
+  .copy b { color: var(--bone); font-weight: 600; }
+
+  .numlabel {
+    font-family: var(--mono);
+    font-size: 7.4pt;
+    letter-spacing: .12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4mm;
+  }
+
+  /* ---------- columns and rows ---------- */
+
+  .cols { display: flex; gap: 14mm; align-items: stretch; }
+  .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .col-2 { flex: 1.65 1 0; }
+  .col-1 { flex: 1 1 0; }
+
+  .rows { display: flex; flex-direction: column; flex: 1 1 auto; justify-content: space-between; }
+  .row { border-top: .8pt solid var(--line); padding: 5mm 0 0; flex: 0 0 auto; }
+  .row .n {
+    font-family: var(--mono);
+    font-size: 8pt;
+    letter-spacing: .08em;
+    color: var(--accent);
+    float: left;
+    width: 11mm;
+    padding-top: 1mm;
+  }
+  .row .claim { margin-bottom: 1.6mm; }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    column-gap: 14mm;
+    height: 100%;
+  }
+  .cell { border-top: .8pt solid var(--line); padding: 5.5mm 0 0; min-height: 0; }
+  .cell .n {
+    font-family: var(--mono);
+    font-size: 8pt;
+    letter-spacing: .08em;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 3mm;
+  }
+
+  /* ---------- spec block ---------- */
+
+  .spec {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    border-top: .8pt solid var(--line);
+    border-bottom: .8pt solid var(--line);
+  }
+  .spec > div { padding: 4.4mm 0 4.8mm; border-left: .8pt solid var(--line); padding-left: 6mm; }
+  .spec > div:first-child { border-left: 0; padding-left: 0; }
+  .spec .k {
+    font-family: var(--mono);
+    font-size: 6.6pt;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2.4mm;
+    white-space: nowrap;
+  }
+  .spec .v {
+    font-family: var(--mono);
+    font-size: 9pt;
+    line-height: 1.3;
+    color: var(--bone);
+  }
+
+  /* ---------- footer ---------- */
+
+  .foot {
+    margin-top: auto;
+    padding-top: 3.6mm;
+    border-top: .8pt solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 6.8pt;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .foot .pg { color: var(--bone); }
+  .foot a { color: var(--muted); text-decoration: none; }
+
+  /* ---------- cover ---------- */
+
+  #cover { padding: 21mm 22mm 12mm; }
+  #cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(58% 78% at 84% 16%, rgba(154, 244, 123, .075), rgba(154, 244, 123, 0) 72%);
+    pointer-events: none;
+  }
+  #cover .top, #cover .spec, #cover .foot { position: relative; }
+  #cover h1 { margin: 8mm 0 0; }
+  #cover .deck { font-size: 13pt; line-height: 1.42; max-width: 196mm; margin-top: 7mm; }
+  #cover .spec { margin-top: auto; }
+  #cover .foot { margin-top: 10mm; }
+
+  /* ---------- stats ---------- */
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 0 12mm;
+    height: 100%;
+  }
+  .stat { border-top: .8pt solid var(--line); padding: 5mm 0 0; }
+  .stat .k {
+    font-family: var(--mono);
+    font-size: 7pt;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 3.4mm;
+  }
+  .stat .n {
+    font-family: var(--serif);
+    font-size: 40pt;
+    line-height: .9;
+    letter-spacing: -1.5px;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 3.6mm;
+  }
+  .stat .copy { font-size: 9pt; line-height: 1.5; }
+
+  /* ---------- lists ---------- */
+
+  ul.hair { margin: 0; padding: 0; list-style: none; height: 100%; }
+  ul.hair li {
+    font-size: 9.4pt;
+    line-height: 1.5;
+    color: var(--muted);
+    padding: 3.4mm 0;
+    border-top: .8pt solid var(--line);
+  }
+  ul.hair li:last-child { border-bottom: .8pt solid var(--line); }
+  ul.hair li b { color: var(--bone); font-weight: 600; }
+
+  .bigline {
+    font-family: var(--serif);
+    font-size: 20pt;
+    line-height: 1.18;
+    letter-spacing: -.3px;
+    margin: 0;
+  }
+
+  .closing {
+    border-top: .8pt solid var(--line);
+    padding-top: 4mm;
+    font-size: 9pt;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 252mm;
+  }
+  .closing b { color: var(--bone); font-weight: 600; }
+
+  .tl { display: flex; gap: 10mm; margin-top: auto; }
+  .tl > div { flex: 1 1 0; border-top: 1.6pt solid var(--accent); padding-top: 3.6mm; }
+  .tl .when {
+    font-family: var(--mono);
+    font-size: 6.8pt;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 2.4mm;
+  }
+  .tl p { margin: 0; font-size: 9pt; line-height: 1.5; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 01 · cover ------------------------------------------------------- -->
+<section class="slide" id="cover">
+  <div class="top">
+    <p class="kicker"><span data-i18n="s1.kicker">Cardano DevX Hackathon 2026</span> <span class="sep">/</span> DeFi</p>
+    <h1>Natillera Familiar</h1>
+    <p class="deck" data-i18n="s1.deck">Una natillera que América Latina ya opera en papel, con el cuaderno reemplazado por un contrato y la plata por una dirección de script.</p>
+  </div>
+
+  <div class="spec">
+    <div><div class="k" data-i18n="s1.spec.network">Red</div><div class="v" data-i18n="s1.spec.network.v">cardano-preprod</div></div>
+    <div><div class="k" data-i18n="s1.spec.script">Script</div><div class="v" data-i18n="s1.spec.script.v">v3 dd36a536&hellip;</div></div>
+    <div><div class="k" data-i18n="s1.spec.invariants">Invariantes</div><div class="v" data-i18n="s1.spec.invariants.v">15</div></div>
+    <div><div class="k" data-i18n="s1.spec.checks">Verificaciones</div><div class="v" data-i18n="s1.spec.checks.v">115</div></div>
+    <div><div class="k" data-i18n="s1.spec.tests">Pruebas</div><div class="v" data-i18n="s1.spec.tests.v">158</div></div>
+    <div><div class="k" data-i18n="s1.spec.audit">Auditoría</div><div class="v" data-i18n="s1.spec.audit.v">17 hallazgos</div></div>
+    <div><div class="k" data-i18n="s1.spec.team">Equipo</div><div class="v" data-i18n="s1.spec.team.v">3</div></div>
+  </div>
+
+  <div class="foot">
+    <span><a href="https://github.com/Deqc369/Dev_iclics_hackathon">github.com/Deqc369/Dev_iclics_hackathon</a></span>
+    <span class="pg">01 / 09</span>
+  </div>
+</section>
+
+<!-- 02 · the problem -------------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">01</span><span class="sep">/</span><span data-i18n="s2.kicker">El problema</span></p>
+    <h2 data-i18n="s2.h2">Un cuaderno, una palabra y una persona con la plata en la mano.</h2>
+    <p class="deck" data-i18n="s2.deck">La natillera funciona. Funciona porque todavía nadie se ha ido.</p>
+  </div>
+
+  <div class="body">
+    <div class="cols" style="flex:1">
+      <div class="col col-2">
+        <span class="numlabel" data-i18n="s2.left.label">Cómo funciona hoy una natillera</span>
+        <div class="rows">
+          <div class="row">
+            <span class="n">01</span>
+            <p class="claim" data-i18n="s2.r1.claim">El grupo acuerda un solo monto y un calendario de pagos.</p>
+            <p class="copy" data-i18n="s2.r1.copy">Ocho a doce familiares, vecinos o compañeros de trabajo. El mismo monto cada semana o cada mes, por tantas rondas como socios haya.</p>
+          </div>
+          <div class="row">
+            <span class="n">02</span>
+            <p class="claim" data-i18n="s2.r2.claim">El orden de turnos se define antes del primer pago.</p>
+            <p class="copy" data-i18n="s2.r2.copy">Casi siempre con un sorteo de números. Alguien anota el resultado en un cuaderno y esa página se vuelve el plan.</p>
+          </div>
+          <div class="row">
+            <span class="n">03</span>
+            <p class="claim" data-i18n="s2.r3.claim">Cada ronda, un socio se lleva el pozo completo.</p>
+            <p class="copy" data-i18n="s2.r3.copy">En la última ronda todos han cobrado exactamente una vez. Nadie gana: lo que se compra es el momento.</p>
+          </div>
+          <div class="row">
+            <span class="n">04</span>
+            <p class="claim" data-i18n="s2.r4.claim">El cuaderno anota quién pagó.</p>
+            <p class="copy" data-i18n="s2.r4.copy">Quien tiene el cuaderno, o quien tiene la plata, guarda la única copia que cuenta.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col col-1">
+        <span class="numlabel" data-i18n="s2.right.label">Dos formas en que ya se rompe</span>
+        <div class="rows">
+          <div class="row">
+            <p class="claim" data-i18n="s2.break1.claim">El cobrador puede irse con el pozo.</p>
+            <p class="copy" data-i18n="s2.break1.copy">La plata de una ronda queda en manos de una persona antes de entregarse. Si desaparece, el grupo pierde la ronda y la confianza que lo sostenía.</p>
+          </div>
+          <div class="row">
+            <p class="claim" data-i18n="s2.break2.claim">El registro es la palabra de alguien.</p>
+            <p class="copy" data-i18n="s2.break2.copy">Cuando dos socios recuerdan haber pagado distinto, decide el cuaderno. Quien tiene el cuaderno tiene la razón.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="closing" data-i18n="s2.closing" style="margin-top:6mm;border-top:0;padding-top:0;max-width:250mm">En esta diapositiva no hay ninguna cifra de mercado. No tenemos una fuente que defenderíamos, así que el deck cita el mecanismo. Quien lo lee ya lo ha visto pasar.</p>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">02 / 09</span></div>
+</section>
+
+<!-- 03 · what it is --------------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">02</span><span class="sep">/</span><span data-i18n="s3.kicker">Qué es</span></p>
+    <h2 data-i18n="s3.h2">Un club. Un UTxO. Cuatro acciones.</h2>
+    <p class="deck" data-i18n="s3.deck">La familia abre la natillera una vez. Después, cada aporte, cada cobro y el cierre son transacciones que cualquiera revisa.</p>
+  </div>
+
+  <div class="body">
+    <div class="cols" style="flex:1">
+      <div class="col col-2">
+        <span class="numlabel" data-i18n="s3.moves.label">Las cuatro acciones</span>
+        <div class="rows">
+          <div class="row">
+            <span class="n">01</span>
+            <p class="claim" data-i18n="s3.m1.claim">Abrir &mdash; el organizador abre la natillera.</p>
+            <p class="copy" data-i18n="s3.m1.copy">El padrón, el orden de turnos, la cuota por ronda, la duración de la ronda, el bono y la comisión quedan fijos al crear. El token de estado se acuña una sola vez, desde un UTxO semilla que el organizador ya controla.</p>
+          </div>
+          <div class="row">
+            <span class="n">02</span>
+            <p class="claim" data-i18n="s3.m2.claim">Aportar &mdash; un socio paga su cuota.</p>
+            <p class="copy" data-i18n="s3.m2.copy">Firmado por ese socio, en su propia transacción. El primer pago trae además los 32 bytes que serán su lugar en el sorteo.</p>
+          </div>
+          <div class="row">
+            <span class="n">03</span>
+            <p class="claim" data-i18n="s3.m3.claim">Cobrar &mdash; el socio del turno se lleva el pozo.</p>
+            <p class="copy" data-i18n="s3.m3.copy">Una sola vez, cuando la ronda está completa. El validador revisa el dato y el monto antes de soltar un lovelace.</p>
+          </div>
+          <div class="row">
+            <span class="n">04</span>
+            <p class="claim" data-i18n="s3.m4.claim">Cerrar o Cancelar &mdash; la natillera termina.</p>
+            <p class="copy" data-i18n="s3.m4.copy">Cerrar devuelve cada bono. Cancelar devuelve todos los aportes después de un plazo vencido. En los dos casos el token se quema y no queda nada en el script.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col col-1" style="display:flex;flex-direction:column">
+        <span class="numlabel" data-i18n="s3.holds.label">Qué guarda la cadena</span>
+        <ul class="hair" style="height:auto;margin-bottom:8mm">
+          <li data-i18n="s3.holds.1"><b>Un dato.</b> Socios, orden, ronda, aportes, cobros, plazo, bono, comisión.</li>
+          <li data-i18n="s3.holds.2"><b>Un token.</b> Acuñado desde el UTxO semilla, una sola vez, nunca transferible.</li>
+          <li data-i18n="s3.holds.3"><b>Una dirección.</b> Así la natillera tiene una historia pública, no cuatro privadas.</li>
+        </ul>
+        <p class="bigline" data-i18n="s3.bigline">La plata nunca pasa por manos de una persona.</p>
+        <p class="copy" data-i18n="s3.bigcopy" style="margin-top:3mm">El organizador conserva el trabajo que ya tenía &mdash; armar la cola y cambiarla solo cuando firma la mayoría estricta de los socios &mdash; y pierde el único trabajo que nadie debería tener.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">03 / 09</span></div>
+</section>
+
+<!-- 04 · why it is safe ----------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">03</span><span class="sep">/</span><span data-i18n="s4.kicker">Por qué es seguro</span></p>
+    <h2 data-i18n="s4.h2">Cuatro cosas que el contrato no deja pasar.</h2>
+    <p class="deck" data-i18n="s4.deck">Cada una es un invariante en el spec, una verificación en el validador y un test a los dos lados del blueprint.</p>
+  </div>
+
+  <div class="body">
+    <div class="grid2">
+      <div class="cell">
+        <span class="n">01</span>
+        <p class="claim" data-i18n="s4.c1.claim">El sorteo que nadie puede dirigir.</p>
+        <p class="copy" data-i18n="s4.c1.copy">Cada socio manda 32 bytes con su primera cuota, antes de que exista cualquier orden. El orden se calcula dentro del validador cuando cierra la ronda uno, con compromisos ya fijados. El organizador no puede ver un compromiso antes de tiempo ni reordenar el resultado. Vectores fijos fijan la misma función a los dos lados del blueprint.</p>
+      </div>
+      <div class="cell">
+        <span class="n">02</span>
+        <p class="claim" data-i18n="s4.c2.claim">El plazo que cierra una ronda trabada.</p>
+        <p class="copy" data-i18n="s4.c2.copy">Cada ronda tiene un plazo. Vencido el plazo, cualquiera puede cancelar: los aportantes recuperan su plata y su bono, el token se quema, no queda nada en el script. Probado en preprod &mdash; una ronda de 90 segundos, el tercer socio nunca pagó, 22,5 ADA devueltos a cada uno de los dos que sí pagaron.</p>
+      </div>
+      <div class="cell">
+        <span class="n">03</span>
+        <p class="claim" data-i18n="s4.c3.claim">El dato se revalida en cada gasto.</p>
+        <p class="copy" data-i18n="s4.c3.copy">Antes de cualquier lógica del redeemer: tres socios únicos, un orden que es permutación de ellos, un aporte positivo, una comisión entre 0 y 1000 puntos base, una ronda igual a los cobros más uno, y las dos historias como subconjuntos del padrón sin duplicados. Un dato que no describe una natillera no mueve nada.</p>
+      </div>
+      <div class="cell">
+        <span class="n">04</span>
+        <p class="claim" data-i18n="s4.c4.claim">Los montos son exactos.</p>
+        <p class="copy" data-i18n="s4.c4.copy">Un aporte sube el pozo exactamente una cuota. Un cobro paga exactamente a un socio. La comisión se limita al 10 % al crear y no se puede subir después. El token de estado solo se acuña consumiendo el UTxO semilla, una sola vez, así que una segunda natillera con la misma política es imposible.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">04 / 09</span></div>
+</section>
+
+<!-- 05 · what it costs ------------------------------------------------ -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">04</span><span class="sep">/</span><span data-i18n="s5.kicker">Qué cuesta</span></p>
+    <h2 data-i18n="s5.h2">Entrar es gratis. Cobrar es optativo.</h2>
+    <p class="deck" data-i18n="s5.deck">Una familia que nunca cambia la comisión nunca nos paga nada.</p>
+  </div>
+
+  <div class="body">
+    <div class="spec" style="margin-bottom:10mm">
+      <div><div class="k" data-i18n="s5.spec.commission">Comisión</div><div class="v" data-i18n="s5.spec.commission.v">0 % por defecto<br>tope 10 %</div></div>
+      <div><div class="k" data-i18n="s5.spec.revenue">Ingresos</div><div class="v" data-i18n="s5.spec.revenue.v">1&ndash;2 % del pozo<br>optativo, por grupo</div></div>
+      <div><div class="k" data-i18n="s5.spec.reminders">Recordatorios</div><div class="v" data-i18n="s5.spec.reminders.v">suscripción<br>fase 2</div></div>
+      <div><div class="k" data-i18n="s5.spec.insurance">Seguro</div><div class="v" data-i18n="s5.spec.insurance.v">respaldo al cobrador<br>fase 2</div></div>
+      <div><div class="k" data-i18n="s5.spec.today">Cobrado hoy</div><div class="v" data-i18n="s5.spec.today.v">nada</div></div>
+    </div>
+
+    <div class="cols" style="flex:1">
+      <div class="col">
+        <span class="numlabel" data-i18n="s5.zero.label">Por qué el cero es la entrada</span>
+        <p class="copy" data-i18n="s5.zero.p1" style="font-size:10pt">Una natillera es un producto de confianza. Pedirle a una familia que pague antes de completar una ronda en cadena es pedirle que pague por convencerse, así que por defecto es cero y el primer grupo no cuesta nada más que la comisión de red.</p>
+        <p class="copy" data-i18n="s5.zero.p2" style="font-size:10pt;margin-top:4mm">La comisión es un número por grupo que el organizador fija al crear. Una familia que decide pagar suele ser una donde manejar la cola es trabajo real: 1 % o 2 % es el punto donde empiezan los ingresos.</p>
+      </div>
+      <div class="col">
+        <span class="numlabel" data-i18n="s5.illus.label">Una ilustración, marcada como tal</span>
+        <p class="copy" data-i18n="s5.illus.p1" style="font-size:10pt">Diez socios con 100 ADA ponen 1.000 ADA en el pozo cada ronda. Al 1 % son 10 ADA por ronda, y 100 ADA en las diez rondas de un ciclo.</p>
+        <p class="copy" data-i18n="s5.illus.p2" style="font-size:10pt;margin-top:4mm"><b>Esto es aritmética, no un pronóstico.</b> Todavía no hay clientes que paguen, y el deck no va a fingir que los hay. El plan de recordatorios y la línea de seguro también necesitan algo que no tenemos: un calendario que sobreviva a un pago incumplido, y un asegurador o un fondo de reserva.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="closing" data-i18n="s5.closing"><b>Lo que la cadena no hace.</b> Mueve la plata; no la persigue. La mora no se ejecuta en cadena, así que el motor de contabilidad calcula recargos, amortización y la liquidación de diciembre fuera de la cadena, y nada en el contrato cobra una deuda. Ese hueco es la fase 2, nombrada aquí en vez de difuminada.</div>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">05 / 09</span></div>
+</section>
+
+<!-- 06 · why cardano -------------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">05</span><span class="sep">/</span><span data-i18n="s6.kicker">Por qué Cardano</span></p>
+    <h2 data-i18n="s6.h2">Un objeto de estado. Una ronda. Un turno.</h2>
+    <p class="deck" data-i18n="s6.deck">El modelo eUTxO es la razón por la que esto encaja, no un detalle que esquivamos.</p>
+  </div>
+
+  <div class="body">
+    <div class="cols" style="flex:1">
+      <div class="col col-2">
+        <div class="rows">
+          <div class="row">
+            <span class="n">01</span>
+            <p class="claim" data-i18n="s6.r1.claim">Un UTxO es la natillera entera.</p>
+            <p class="copy" data-i18n="s6.r1.copy">El padrón, el orden, la ronda y las dos historias viven en un dato detrás de un token nativo. Un objeto de estado, una ronda, un turno es un hecho del ledger, no un dibujo de un whitepaper.</p>
+          </div>
+          <div class="row">
+            <span class="n">02</span>
+            <p class="claim" data-i18n="s6.r2.claim">Dos natilleras nunca hacen cola una detrás de otra.</p>
+            <p class="copy" data-i18n="s6.r2.copy">Cada natillera es un UTxO aparte, así que una ronda trabada en una familia no puede bloquear un pago en otra. Un contrato basado en cuentas tendría que fabricar ese aislamiento; aquí viene por defecto.</p>
+          </div>
+          <div class="row">
+            <span class="n">03</span>
+            <p class="claim" data-i18n="s6.r3.claim">La fee queda por debajo de lo que se mueve.</p>
+            <p class="copy" data-i18n="s6.r3.copy">Una ronda cuesta una fee determinista, así que aportar diez ADA sigue valiendo la pena. Y ningún operador guarda el pozo entre rondas, así que no hay custodio en quien confiar.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col col-1">
+        <span class="numlabel" data-i18n="s6.tooling.label">Por qué ahora: las herramientas</span>
+        <ul class="hair" style="height:auto">
+          <li data-i18n="s6.tooling.1"><b>cardano-init.</b> Un blueprint CIP-57 como única costura entre lo on-chain y lo off-chain, y un archivo de entorno como única configuración.</li>
+          <li data-i18n="s6.tooling.2"><b>ContractsLibrary Settings.</b> Una pausa de emergencia que ya existe, en vez de un segundo mecanismo de administración inventado por nosotros.</li>
+          <li data-i18n="s6.tooling.3"><b>Aiken 1.1 y MeshJS.</b> Dos lenguajes, un blueprint, un stack que tres personas pueden llevar a mainnet.</li>
+        </ul>
+        <p class="copy" data-i18n="s6.tooling.copy" style="margin-top:6mm">La captación por turnos no es idea nueva y no reclamamos mercado nuevo. Lo que cambió es que hoy un equipo pequeño puede construir y probar el mecanismo de punta a punta.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">06 / 09</span></div>
+</section>
+
+<!-- 07 · what ships today --------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">06</span><span class="sep">/</span><span data-i18n="s7.kicker">Qué existe hoy</span></p>
+    <h2 data-i18n="s7.h2">Contado en el repositorio, no en un roadmap.</h2>
+    <p class="deck" data-i18n="s7.deck">Cada número de esta diapositiva se puede reproducir en el commit que se está juzgando.</p>
+  </div>
+
+  <div class="body">
+    <div class="stats">
+      <div class="stat"><span class="k" data-i18n="s7.checks.k">Verificaciones Aiken</span><span class="n">115</span><p class="copy" data-i18n="s7.checks.copy">Afirmadas junto a los validadores, incluidos los quince invariantes y los escapes que costó llegar a v2.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.offchain.k">Tests off-chain</span><span class="n">158</span><p class="copy" data-i18n="s7.offchain.copy">Codificación de dato y redeemer con Mesh como oráculo, los vectores del sorteo, el motor de contabilidad, alertas, selección de proveedor y el Submit API.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.frontend.k">Tests del frontend</span><span class="n">131</span><p class="copy" data-i18n="s7.frontend.copy">El reglamento, las alertas, las dos paletas con contraste 4,5:1 y cada botón deshabilitado que tiene que explicarse.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.cli.k">Recetas CLI</span><span class="n">10</span><p class="copy" data-i18n="s7.cli.copy">Status, create, contribute, collect, reorder, close, cancel, alerts. Cada una se niega a armar una transacción que sabe inválida, y dice por qué.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.invariants.k">Invariantes</span><span class="n">16</span><p class="copy" data-i18n="s7.invariants.copy">Un objeto de estado, token de un solo uso, aportes exactos, rondas completas, pozo conservado, un sorteo que nadie puede dirigir, un plazo que cierra una ronda trabada.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.defects.k">Defectos que encontró la cadena</span><span class="n">3</span><p class="copy" data-i18n="s7.defects.copy">Y ningún test unitario. Una tupla codificada como <span class="mono">Constr 0</span>; una lista de aportes comparada por posición; una dirección bech32 donde iba un hash de llave.</p></div>
+    </div>
+  </div>
+
+  <p class="closing" data-i18n="s7.closing" style="margin-top:8mm;border-top:0;padding-top:0">Un pipeline de CI levanta un devnet Yaci real y falla en duro si el ida y vuelta no corre. Un build verde aquí es evidencia, no un check verde.</p>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">07 / 09</span></div>
+</section>
+
+<!-- 08 · what limits it ----------------------------------------------- -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">07</span><span class="sep">/</span><span data-i18n="s8.kicker">Qué lo limita</span></p>
+    <h2 data-i18n="s8.h2">Diecisiete hallazgos, catorce con evidencia.</h2>
+    <p class="deck" data-i18n="s8.deck">La auditoría está en el repositorio, ordenada por severidad, con el estado y la evidencia de cada hallazgo escritos.</p>
+  </div>
+
+  <div class="body">
+    <div class="cols" style="flex:1">
+      <div class="col col-1">
+        <span class="numlabel" data-i18n="s8.audit.label">La auditoría, contada</span>
+        <div class="spec" style="grid-auto-flow:row; grid-auto-columns:auto; grid-auto-rows:1fr; border-bottom:0">
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.raised.k">Levantados</div><div class="v" data-i18n="s8.raised.v">17</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.closed.k">Cerrados, con evidencia</div><div class="v" data-i18n="s8.closed.v">13</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.proven.k">Probados en preprod antes del arreglo</div><div class="v" data-i18n="s8.proven.v">2</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.accepted.k">Aceptados, a propósito</div><div class="v" data-i18n="s8.accepted.v">3</div></div>
+          <div style="border-left:0;padding-left:0;border-bottom:0"><div class="k" data-i18n="s8.open.k">Siguen abiertos</div><div class="v" data-i18n="s8.open.v">1</div></div>
+        </div>
+      </div>
+
+      <div class="col col-2">
+        <span class="numlabel" data-i18n="s8.list.label">Cerrados a propósito, o todavía abiertos</span>
+        <ul class="hair">
+          <li data-i18n="s8.li1"><b>Una firma por socio &mdash; aceptado.</b> Es consecuencia del eUTxO. Cada socio firma su propio pago; un tesorero no puede firmar por otro, y eso es correcto.</li>
+          <li data-i18n="s8.li2"><b>La comisión es inmutable &mdash; aceptado.</b> Un organizador no puede subir la comisión de una natillera que ya corre. El costo es que un grupo que quiera cambiarla debe empezar de nuevo.</li>
+          <li data-i18n="s8.li3"><b>El token de estado no se transfiere &mdash; aceptado.</b> La ruta de migración es una natillera nueva y una tabla, no el traspaso de una existente.</li>
+          <li data-i18n="s8.li4"><b>Alertas programadas &mdash; abierto.</b> La CLI lee la cadena y reporta lo que necesita atención hoy; todavía nada le empuja eso a un socio.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="closing" data-i18n="s8.closing"><b>También se dice, porque un jurado lo va a encontrar.</b> Los validadores no han sido auditados de forma independiente. ContractsLibrary Settings es v0.1.0, pre-release y sin auditar, y las dos versiones están fijadas para moverse juntas. Cuatro natilleras de intentos fallidos siguen en preprod bajo script hashes reemplazados, 25 tADA cada una. Es testnet, no vale nada, y el deck lo dice igual.</div>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">08 / 09</span></div>
+</section>
+
+<!-- 09 · the ask ------------------------------------------------------ -->
+<section class="slide">
+  <div class="hd">
+    <p class="kicker"><span class="idx">08</span><span class="sep">/</span><span data-i18n="s9.kicker">El pedido</span></p>
+    <h2 data-i18n="s9.h2">Noventa días y dos cosas que compra la plata.</h2>
+    <p class="deck" data-i18n="s9.deck">El protocolo alcanza para probarlo con una natillera que conocemos. Ese es el siguiente test, y el que importa.</p>
+  </div>
+
+  <div class="body">
+    <div class="cols" style="flex:1">
+      <div class="col col-1">
+        <span class="numlabel" data-i18n="s9.prize.label">El premio, dicho una vez</span>
+        <p class="copy" data-i18n="s9.prize.copy" style="font-size:10pt">El pozo publicado es <b>$10.000 / $6.000 / $4.000</b>, con planes de Demeter por encima. Pedimos el puesto que decidan los jueces y lo gastamos en dos cosas, no en tres.</p>
+      </div>
+      <div class="col col-2">
+        <div class="rows">
+          <div class="row">
+            <span class="n">01</span>
+            <p class="claim" data-i18n="s9.r1.claim">Una auditoría independiente de los dos validadores.</p>
+            <p class="copy" data-i18n="s9.r1.copy">Antes de que una familia ponga plata real. Todavía no hay cotización, así que aquí no hay número.</p>
+          </div>
+          <div class="row">
+            <span class="n">02</span>
+            <p class="claim" data-i18n="s9.r2.claim">Créditos de Demeter, para la cadena que no es nuestra.</p>
+            <p class="copy" data-i18n="s9.r2.copy">Para mantener un preview y después un despliegue en mainnet financiados mientras corren los grupos piloto, sin pedirle a los familiares que paguen nuestra factura de infraestructura.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl" style="margin-top:9mm">
+      <div>
+        <span class="when" data-i18n="s9.t1.when">Días 0&ndash;30</span>
+        <p data-i18n="s9.t1.p">Auditar los validadores. Publicar la pausa de Settings en el cobro y probarla en un ida y vuelta con devnet real.</p>
+      </div>
+      <div>
+        <span class="when" data-i18n="s9.t2.when">Días 31&ndash;60</span>
+        <p data-i18n="s9.t2.p">Mora, recargo por mora y expulsión por voto de socios. Primera natillera piloto en preview con un padrón real.</p>
+      </div>
+      <div>
+        <span class="when" data-i18n="s9.t3.when">Días 61&ndash;90</span>
+        <p data-i18n="s9.t3.p">Beta en mainnet cuando pase la auditoría. Tres grupos piloto, y un plan de recordatorios con precio según lo que pidan.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="closing" data-i18n="s9.closing" style="margin-top:6mm;border-top:0;padding-top:0"><b>No está en el pedido.</b> Ninguna cifra de usuarios inventada, ninguna alianza reclamada, ningún muro de logos. Tres personas, un repositorio y un protocolo que corre.</p>
+
+  <div class="foot"><span>Natillera Familiar</span><span class="pg">09 / 09</span></div>
+</section>
+
+</body>
+</html>

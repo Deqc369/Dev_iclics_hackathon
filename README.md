@@ -17,7 +17,7 @@ Built for the Cardano DevX Hackathon 2026 by this team.
 | **The recorded run** | [`docs/demo/index.html`](docs/demo/index.html) — six steps against preprod, scrubable; `recorrido.mp4` is the same as video |
 | **The audit** | [`docs/auditoria.md`](docs/auditoria.md) — what is broken, ranked, and what was deliberately not patched |
 | **Security** | [`SECURITY.md`](SECURITY.md) — what holds the money and what is known to be missing |
-| **The protocol** | [`spec/natillera.md`](spec/natillera.md) — actors, datum, redeemers, invariants I1–I15 |
+| **The protocol** | [`spec/natillera.md`](spec/natillera.md) — actors, datum, redeemers, invariants I1–I16 |
 | **The pitch** | [`docs/pitch.pdf`](docs/pitch.pdf) — and the twenty-minute script in [`docs/pitch-script.md`](docs/pitch-script.md) |
 
 ## Architecture
@@ -275,6 +275,9 @@ The repository has no `.env`, so a hosted build starts clean: the demo-signer gu
 | `VITE_PROVIDER_URL` | `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0` |
 | `VITE_PROVIDER_KEY` | the resource key — **public once built**, so use a disposable read-only one |
 | `VITE_NATILLERA_SEED` | optional, prefills the state so the page opens with data |
+| `VITE_SETTINGS_POLICY` | optional, the Settings NFT policy id; defaults to this deployment's instance |
+| `VITE_SETTINGS_TOKEN_NAME` | optional, the Settings NFT asset name in hex; defaults to `73657474696e6773` |
+| `VITE_SETTINGS_ADDRESS` | optional, the Settings script address; defaults to the configured network's |
 
 To build locally without touching `.env`, blank the variable for one command:
 
@@ -293,7 +296,7 @@ Two versions exist, on purpose, and the README says which is which. **v2 is the 
 | | |
 |---|---|
 | Network | `cardano-preprod` |
-| `natillera.spend` script hash | `470448a3e3845d2adb2346b1810bd2e6cbf708fe6aa6f3165374a852` |
+| `natillera.spend` script hash | `dd36a5364561bea21d311b72fd40f5f4d472c7b1b32135ea6acb9a6f` |
 | `state_token.mint` script hash | `b4f5d111ff7430098fef0fc909e519e6a2683b531a88d7f211ea7f56` |
 | State token asset name | `natillera2` |
 | Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
@@ -395,6 +398,7 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 | `MNEMONIC` | `.env` | **Secret.** 24 words of the wallet that signs and pays. Use a throwaway test wallet |
 | `VITE_CARDANO_NETWORK` · `VITE_PROVIDER_URL` · `VITE_PROVIDER_KEY` | `.env` | The same connection for the browser build. **Public in the bundle**: give the frontend a read-only key |
 | `VITE_NATILLERA_SEED` | `.env` | Optional. Fallback seed so the page opens with its state loaded; a natillera created in the browser is remembered in `localStorage` and wins |
+| `VITE_SETTINGS_POLICY` · `VITE_SETTINGS_TOKEN_NAME` · `VITE_SETTINGS_ADDRESS` | `.env` | Optional. The contracts-library Settings instance (NFT policy id, hex asset name, script address). Defaults to this deployment's instance; the app fetches the UTxO carrying the NFT from the chain at runtime |
 | `VITE_DEMO_MNEMONIC` | `.env` | Optional, **testnet demo only**. **Public in the bundle.** Enables the demo signer when no CIP-30 wallet is installed; it refuses mainnet |
 
 ```dotenv
@@ -696,6 +700,9 @@ other component (Vite is pointed at it with `envDir: ".."`, and only
 | `VITE_PROVIDER_PROXY` | A read proxy that signs the provider call server-side and takes **no key** from the browser. Used when neither URL nor Demeter key is set, so a key never reaches the bundle |
 | `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
 | `VITE_NATILLERA_SEED` | Optional. Fallback seed UTxO (`<txHash>#<index>`) when this browser has not created a natillera; a created one is remembered under `natillera.seed.v1` and wins |
+| `VITE_SETTINGS_POLICY` | The contracts-library Settings NFT policy id (56 hex). Defaults to this deployment's instance (`b293…c43c`, see `off-chain/settings.json`). A different deployment overrides it — no code edit |
+| `VITE_SETTINGS_TOKEN_NAME` | The Settings NFT asset name, hex encoded. Defaults to `73657474696e6773` (`settings`) |
+| `VITE_SETTINGS_ADDRESS` | The Settings script address holding the NFT. Defaults to this deployment's address for the configured network (preprod/testnet or mainnet). The app fetches the UTxO carrying the token from here at runtime; it cannot read `settings.json` |
 | `VITE_DEMO_MNEMONIC` | Optional, testnet demo only. Enables *Usar la firma de demostración* when no CIP-30 wallet is installed. **Public in the bundle** — never a wallet with funds; the demo signer refuses mainnet |
 
 Add them to the same `.env` block documented in [Environment variables](#environment-variables):
@@ -711,6 +718,13 @@ VITE_DEMETER_API_KEY=
 # Optional: fallback seed UTxO, as <txHash>#<index>. A natillera created in the
 # browser is remembered in localStorage and takes precedence.
 VITE_NATILLERA_SEED=
+# v3: the contracts-library Settings instance the natillera validator reads
+# `pause_protocol` from. The app finds it on chain by this NFT, so the defaults
+# are this deployment's instance (settings-init, off-chain/settings.json) and a
+# different deployment only has to override these three keys.
+VITE_SETTINGS_POLICY=b293dcb25b036748ef53e09106843d3997b171a14631115f9b97c43c
+VITE_SETTINGS_TOKEN_NAME=73657474696e6773
+VITE_SETTINGS_ADDRESS=addr_test1wzef8h9jtvpkwj8020sfzp5y85ue0vt359rrzy2lnwtug0qr80w4m
 # Optional, testnet demo only: enables the demo signer when no CIP-30 wallet is
 # installed. It is compiled into the bundle, so use a throwaway key and no funds.
 VITE_DEMO_MNEMONIC=

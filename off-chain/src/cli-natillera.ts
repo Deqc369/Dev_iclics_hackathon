@@ -2,16 +2,24 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import { deserializeAddress, type BuiltTx } from "@meshsdk/core";
 
-import { NatilleraContract, type NatilleraState, type SeedUtxo } from "./natillera.js";
+import {
+  NatilleraContract,
+  type NatilleraState,
+  type SeedUtxo,
+} from "./natillera.js";
 import {
   createWalletFromEnv,
   type ChainProvider,
+  DEPLOYMENT_FILE,
   type GiftCardEnv,
+  loadDeployment as loadSettingsDeployment,
   loadEnv,
   resolveNetwork,
   topupOnDevnet,
   waitForTx,
+  waitUntil,
 } from "./node.js";
+import { ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
 // Runnable entry point for the natillera flows. Node-only (it reads the
 // environment and persists the seed), so it lives outside the browser-safe
@@ -23,6 +31,14 @@ import {
 //   npx tsx src/cli-natillera.ts collect
 //   npx tsx src/cli-natillera.ts reorder <order> <signers>
 //   npx tsx src/cli-natillera.ts close
+//   npx tsx src/cli-natillera.ts pausar
+//   npx tsx src/cli-natillera.ts reanudar
+//
+// v3: `pausar` / `reanudar` propose and apply `pause_protocol = true|false`
+// through the contracts-library Settings bindings (./settings.ts), the same
+// instance the gift card uses. While it is `true` no pot is paid out (`Cobrar`
+// is rejected by the validator); contributing, reordering, closing and
+// cancelling keep working.
 //
 // `members`, `order` and `signers` are comma-separated verification key hashes;
 // the token `me` stands for the wallet's own payment key. `-` as `<order>` means
@@ -96,8 +112,24 @@ async function connect(seed: SeedUtxo) {
   const env = requireEnv();
   const { wallet, provider } = await createWalletFromEnv(env);
   const network = await resolveNetwork(env, provider);
-  const contract = new NatilleraContract({ provider, network, wallet, seed });
-  return { contract, provider, wallet };
+  // v3: the natillera is bound to the Settings instance saved by
+  // `settings-init`. The hash of that script is a validator parameter, so the
+  // natillera and the Settings must be read from the same deployment.
+  const settings = requireSettingsDeployment();
+  const contract = new NatilleraContract({ provider, network, wallet, seed, settings: { deployment: settings } });
+  return { contract, provider, wallet, settings };
+}
+
+/** The Settings deployment this chain's natilleras are gated by. */
+function requireSettingsDeployment(): SettingsDeployment {
+  const deployment = loadSettingsDeployment();
+  if (deployment === null) {
+    throw new Error(
+      `No Settings instance (${DEPLOYMENT_FILE} missing). Launch one first: ` +
+        "npx tsx src/cli.ts settings-init — the natillera validator is parameterised by it.",
+    );
+  }
+  return deployment;
 }
 
 function printState(state: NatilleraState, lovelace: bigint): void {
@@ -140,8 +172,59 @@ async function status(): Promise<void> {
   console.log(`natillera ${scripts.stateTokenUnit}`);
   console.log(`  state UTxO: ${utxo.input.txHash}#${utxo.input.outputIndex}`);
   console.log(`  address:    ${scripts.stateAddress}`);
+  console.log(`  settings:   ${scripts.settingsPolicyId}`);
   console.log(`  wallet:     ${await wallet.getChangeAddress()}`);
   printState(state, lovelace);
+}
+
+/**
+ * Pause (`true`) or resume (`false`) the protocol through the contracts-library
+ * Settings instance: propose the new value, wait out the apply delay, apply it.
+ * While `pause_protocol` is `true` the natillera validator rejects `Cobrar`, so
+ * no pot is paid out; every other redeemer keeps working.
+ */
+async function setPaused(paused: boolean): Promise<void> {
+  const env = requireEnv();
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const address = await wallet.getChangeAddress();
+  const network = await resolveNetwork(env, provider);
+  const settings = new ProtocolSettings({
+    provider,
+    wallet,
+    network,
+    deployment: requireSettingsDeployment(),
+  });
+
+  const state = await settings.read();
+  if (state.paused === paused && state.pending === null) {
+    // The Settings validator rejects a proposal that changes nothing.
+    console.log(`Already pause_protocol = ${paused}; nothing to do.`);
+    return;
+  }
+
+  let applyAfter: number;
+  if (state.pending?.paused === paused) {
+    applyAfter = state.pending.applyAfter;
+    console.log(`pause_protocol = ${paused} is already proposed; applying it.`);
+  } else {
+    const proposal = await settings.proposePaused(paused);
+    await proposal.built.sign();
+    await proposal.built.submit();
+    await waitForTx(provider, proposal.built.txHash, address);
+    console.log(`Proposed pause_protocol = ${paused}.`);
+    console.log(`  tx: ${proposal.built.txHash}`);
+    applyAfter = proposal.applyAfter;
+  }
+
+  console.log(`Waiting until ${new Date(applyAfter).toISOString()} to apply it…`);
+  await waitUntil(provider, applyAfter);
+
+  const apply = await settings.apply();
+  await apply.sign();
+  await apply.submit();
+  await waitForTx(provider, apply.txHash, address);
+  console.log(`Applied: pause_protocol = ${paused}.`);
+  console.log(`  tx: ${apply.txHash}`);
 }
 
 async function create(
@@ -179,7 +262,13 @@ async function create(
   const seedUtxo: SeedUtxo = { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex };
 
   const network = await resolveNetwork(env, provider);
-  const contract = new NatilleraContract({ provider, network, wallet, seed: seedUtxo });
+  const contract = new NatilleraContract({
+    provider,
+    network,
+    wallet,
+    seed: seedUtxo,
+    settings: { deployment: requireSettingsDeployment() },
+  });
   const built = await contract.create({ members, order, contribution, commissionBps });
 
   await signAndSubmit(built, provider, address);
@@ -234,6 +323,12 @@ async function main(): Promise<void> {
     case "status":
       await status();
       break;
+    case "pausar":
+      await setPaused(true);
+      break;
+    case "reanudar":
+      await setPaused(false);
+      break;
     case "create":
       if (args.length < 4) {
         throw new Error(
@@ -260,7 +355,7 @@ async function main(): Promise<void> {
     default:
       throw new Error(
         `Unknown command "${command}". ` +
-          "Use: status | create | contribute | collect | reorder | close",
+          "Use: status | create | contribute | collect | reorder | close | pausar | reanudar",
       );
   }
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Natillera Familiar — Cardano DevX Hackathon 2026</title>
+<title data-i18n="doc.title">Natillera Familiar — Cardano DevX Hackathon 2026</title>
 <style>
   @page { size: A4 landscape; margin: 0; }
 
@@ -200,19 +200,19 @@
 
   /* ---------- cover ---------- */
 
-  .cover { padding: 21mm 22mm 12mm; }
-  .cover::before {
+  #cover { padding: 21mm 22mm 12mm; }
+  #cover::before {
     content: "";
     position: absolute;
     inset: 0;
     background: radial-gradient(58% 78% at 84% 16%, rgba(154, 244, 123, .075), rgba(154, 244, 123, 0) 72%);
     pointer-events: none;
   }
-  .cover .top, .cover .spec, .cover .foot { position: relative; }
-  .cover h1 { margin: 8mm 0 0; }
-  .cover .deck { font-size: 13pt; line-height: 1.42; max-width: 196mm; margin-top: 7mm; }
-  .cover .spec { margin-top: auto; }
-  .cover .foot { margin-top: 10mm; }
+  #cover .top, #cover .spec, #cover .foot { position: relative; }
+  #cover h1 { margin: 8mm 0 0; }
+  #cover .deck { font-size: 13pt; line-height: 1.42; max-width: 196mm; margin-top: 7mm; }
+  #cover .spec { margin-top: auto; }
+  #cover .foot { margin-top: 10mm; }
 
   /* ---------- stats ---------- */
 
@@ -292,21 +292,21 @@
 <body>
 
 <!-- 01 · cover ------------------------------------------------------- -->
-<section class="slide cover">
+<section class="slide" id="cover">
   <div class="top">
-    <p class="kicker">Cardano DevX Hackathon 2026 <span class="sep">/</span> DeFi</p>
+    <p class="kicker"><span data-i18n="s1.kicker">Cardano DevX Hackathon 2026</span> <span class="sep">/</span> DeFi</p>
     <h1>Natillera Familiar</h1>
-    <p class="deck">A rotating savings club that Latin America already runs on paper, with the notebook replaced by a contract and the cash by a script address.</p>
+    <p class="deck" data-i18n="s1.deck">A rotating savings club that Latin America already runs on paper, with the notebook replaced by a contract and the cash by a script address.</p>
   </div>
 
   <div class="spec">
-    <div><div class="k">Network</div><div class="v">cardano-preprod</div></div>
-    <div><div class="k">Script</div><div class="v">v2 470448a3&hellip;</div></div>
-    <div><div class="k">Invariants</div><div class="v">15</div></div>
-    <div><div class="k">Checks</div><div class="v">111</div></div>
-    <div><div class="k">Tests</div><div class="v">154</div></div>
-    <div><div class="k">Audit</div><div class="v">17 findings</div></div>
-    <div><div class="k">Team</div><div class="v">3</div></div>
+    <div><div class="k" data-i18n="s1.spec.network">Network</div><div class="v" data-i18n="s1.spec.network.v">cardano-preprod</div></div>
+    <div><div class="k" data-i18n="s1.spec.script">Script</div><div class="v" data-i18n="s1.spec.script.v">v3 dd36a536&hellip;</div></div>
+    <div><div class="k" data-i18n="s1.spec.invariants">Invariants</div><div class="v" data-i18n="s1.spec.invariants.v">16</div></div>
+    <div><div class="k" data-i18n="s1.spec.checks">Checks</div><div class="v" data-i18n="s1.spec.checks.v">115</div></div>
+    <div><div class="k" data-i18n="s1.spec.tests">Tests</div><div class="v" data-i18n="s1.spec.tests.v">158</div></div>
+    <div><div class="k" data-i18n="s1.spec.audit">Audit</div><div class="v" data-i18n="s1.spec.audit.v">17 findings</div></div>
+    <div><div class="k" data-i18n="s1.spec.team">Team</div><div class="v" data-i18n="s1.spec.team.v">3</div></div>
   </div>
 
   <div class="foot">
@@ -318,56 +318,56 @@
 <!-- 02 · the problem -------------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">01</span><span class="sep">/</span>The problem</p>
-    <h2>A notebook, a promise, and one person holding the cash.</h2>
-    <p class="deck">The club works. It works because nobody has left yet.</p>
+    <p class="kicker"><span class="idx">01</span><span class="sep">/</span><span data-i18n="s2.kicker">The problem</span></p>
+    <h2 data-i18n="s2.h2">A notebook, a promise, and one person holding the cash.</h2>
+    <p class="deck" data-i18n="s2.deck">The club works. It works because nobody has left yet.</p>
   </div>
 
   <div class="body">
     <div class="cols" style="flex:1">
       <div class="col col-2">
-        <span class="numlabel">How a natillera runs today</span>
+        <span class="numlabel" data-i18n="s2.left.label">How a natillera runs today</span>
         <div class="rows">
           <div class="row">
             <span class="n">01</span>
-            <p class="claim">A group agrees on one amount, paid on a schedule.</p>
-            <p class="copy">Eight to twelve relatives, neighbours or coworkers. The same amount every week or every month, for as many rounds as there are members.</p>
+            <p class="claim" data-i18n="s2.r1.claim">A group agrees on one amount, paid on a schedule.</p>
+            <p class="copy" data-i18n="s2.r1.copy">Eight to twelve relatives, neighbours or coworkers. The same amount every week or every month, for as many rounds as there are members.</p>
           </div>
           <div class="row">
             <span class="n">02</span>
-            <p class="claim">The turn order is settled before the first payment.</p>
-            <p class="copy">Usually by drawing numbers. Someone writes the result in a notebook, and that page becomes the plan.</p>
+            <p class="claim" data-i18n="s2.r2.claim">The turn order is settled before the first payment.</p>
+            <p class="copy" data-i18n="s2.r2.copy">Usually by drawing numbers. Someone writes the result in a notebook, and that page becomes the plan.</p>
           </div>
           <div class="row">
             <span class="n">03</span>
-            <p class="claim">Each round, one member takes the whole pot.</p>
-            <p class="copy">By the last round everyone has collected exactly once. Nobody profits; the point is the timing.</p>
+            <p class="claim" data-i18n="s2.r3.claim">Each round, one member takes the whole pot.</p>
+            <p class="copy" data-i18n="s2.r3.copy">By the last round everyone has collected exactly once. Nobody profits; the point is the timing.</p>
           </div>
           <div class="row">
             <span class="n">04</span>
-            <p class="claim">The book records who paid.</p>
-            <p class="copy">The person holding the notebook, or the person holding the cash, keeps the only copy that counts.</p>
+            <p class="claim" data-i18n="s2.r4.claim">The book records who paid.</p>
+            <p class="copy" data-i18n="s2.r4.copy">The person holding the notebook, or the person holding the cash, keeps the only copy that counts.</p>
           </div>
         </div>
       </div>
 
       <div class="col col-1">
-        <span class="numlabel">Two ways it already breaks</span>
+        <span class="numlabel" data-i18n="s2.right.label">Two ways it already breaks</span>
         <div class="rows">
           <div class="row">
-            <p class="claim">The collector can leave with the pot.</p>
-            <p class="copy">One round's money sits with one person before it is handed over. If they disappear, the club loses the round and the trust that held it together.</p>
+            <p class="claim" data-i18n="s2.break1.claim">The collector can leave with the pot.</p>
+            <p class="copy" data-i18n="s2.break1.copy">One round's money sits with one person before it is handed over. If they disappear, the club loses the round and the trust that held it together.</p>
           </div>
           <div class="row">
-            <p class="claim">The record is someone's word.</p>
-            <p class="copy">When two members remember paying differently, the notebook decides. Whoever holds the notebook holds the argument.</p>
+            <p class="claim" data-i18n="s2.break2.claim">The record is someone's word.</p>
+            <p class="copy" data-i18n="s2.break2.copy">When two members remember paying differently, the notebook decides. Whoever holds the notebook holds the argument.</p>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <p class="closing" style="margin-top:6mm;border-top:0;padding-top:0;max-width:250mm">No market figure appears on this slide. We have no source we would defend for one, so this deck quotes the mechanism instead. The people reading it have seen it happen.</p>
+  <p class="closing" data-i18n="s2.closing" style="margin-top:6mm;border-top:0;padding-top:0;max-width:250mm">No market figure appears on this slide. We have no source we would defend for one, so this deck quotes the mechanism instead. The people reading it have seen it happen.</p>
 
   <div class="foot"><span>Natillera Familiar</span><span class="pg">02 / 09</span></div>
 </section>
@@ -375,48 +375,48 @@
 <!-- 03 · what it is --------------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">02</span><span class="sep">/</span>What it is</p>
-    <h2>One club. One UTxO. Four moves.</h2>
-    <p class="deck">A family opens the club once. After that, every contribution, collection and close is a transaction anyone can check.</p>
+    <p class="kicker"><span class="idx">02</span><span class="sep">/</span><span data-i18n="s3.kicker">What it is</span></p>
+    <h2 data-i18n="s3.h2">One club. One UTxO. Four moves.</h2>
+    <p class="deck" data-i18n="s3.deck">A family opens the club once. After that, every contribution, collection and close is a transaction anyone can check.</p>
   </div>
 
   <div class="body">
     <div class="cols" style="flex:1">
       <div class="col col-2">
-        <span class="numlabel">The four moves</span>
+        <span class="numlabel" data-i18n="s3.moves.label">The four moves</span>
         <div class="rows">
           <div class="row">
             <span class="n">01</span>
-            <p class="claim">Abrir &mdash; the organizer opens the club.</p>
-            <p class="copy">Roster, turn order, amount per round, round duration, bond and commission are fixed at creation. The state token is minted once, from a seed UTxO the organizer already controls.</p>
+            <p class="claim" data-i18n="s3.m1.claim">Abrir &mdash; the organizer opens the club.</p>
+            <p class="copy" data-i18n="s3.m1.copy">Roster, turn order, amount per round, round duration, bond and commission are fixed at creation. The state token is minted once, from a seed UTxO the organizer already controls.</p>
           </div>
           <div class="row">
             <span class="n">02</span>
-            <p class="claim">Aportar &mdash; a member pays their share.</p>
-            <p class="copy">Signed by that member, in their own transaction. The first payment also carries the 32 bytes that become their place in the draw.</p>
+            <p class="claim" data-i18n="s3.m2.claim">Aportar &mdash; a member pays their share.</p>
+            <p class="copy" data-i18n="s3.m2.copy">Signed by that member, in their own transaction. The first payment also carries the 32 bytes that become their place in the draw.</p>
           </div>
           <div class="row">
             <span class="n">03</span>
-            <p class="claim">Cobrar &mdash; the turn's member takes the pot.</p>
-            <p class="copy">Once, when the round is complete. The validator checks the datum and the amount before it releases a lovelace.</p>
+            <p class="claim" data-i18n="s3.m3.claim">Cobrar &mdash; the turn's member takes the pot.</p>
+            <p class="copy" data-i18n="s3.m3.copy">Once, when the round is complete. The validator checks the datum and the amount before it releases a lovelace.</p>
           </div>
           <div class="row">
             <span class="n">04</span>
-            <p class="claim">Cerrar or Cancelar &mdash; the club ends.</p>
-            <p class="copy">Close returns each bond. Cancel returns every contribution after a missed deadline. Either way the token burns and nothing stays at the script.</p>
+            <p class="claim" data-i18n="s3.m4.claim">Cerrar or Cancelar &mdash; the club ends.</p>
+            <p class="copy" data-i18n="s3.m4.copy">Close returns each bond. Cancel returns every contribution after a missed deadline. Either way the token burns and nothing stays at the script.</p>
           </div>
         </div>
       </div>
 
       <div class="col col-1" style="display:flex;flex-direction:column">
-        <span class="numlabel">What the chain holds</span>
+        <span class="numlabel" data-i18n="s3.holds.label">What the chain holds</span>
         <ul class="hair" style="height:auto;margin-bottom:8mm">
-          <li><b>One datum.</b> Members, order, round, contributions, collections, deadline, bond, commission.</li>
-          <li><b>One token.</b> Minted from the seed UTxO, exactly once, never transferable.</li>
-          <li><b>One address.</b> So the club has one public history, not four private ones.</li>
+          <li data-i18n="s3.holds.1"><b>One datum.</b> Members, order, round, contributions, collections, deadline, bond, commission.</li>
+          <li data-i18n="s3.holds.2"><b>One token.</b> Minted from the seed UTxO, exactly once, never transferable.</li>
+          <li data-i18n="s3.holds.3"><b>One address.</b> So the club has one public history, not four private ones.</li>
         </ul>
-        <p class="bigline">Money never rests with a person.</p>
-        <p class="copy" style="margin-top:3mm">The organizer keeps the job they already had &mdash; setting the queue, and changing it only when a strict majority of members signs &mdash; and loses the one job nobody should have had.</p>
+        <p class="bigline" data-i18n="s3.bigline">Money never rests with a person.</p>
+        <p class="copy" data-i18n="s3.bigcopy" style="margin-top:3mm">The organizer keeps the job they already had &mdash; setting the queue, and changing it only when a strict majority of members signs &mdash; and loses the one job nobody should have had.</p>
       </div>
     </div>
   </div>
@@ -427,32 +427,32 @@
 <!-- 04 · why it is safe ----------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">03</span><span class="sep">/</span>Why it is safe</p>
-    <h2>Four things the contract will not let happen.</h2>
-    <p class="deck">Each one is an invariant in the spec, a check in the validator, and a test on both sides of the blueprint.</p>
+    <p class="kicker"><span class="idx">03</span><span class="sep">/</span><span data-i18n="s4.kicker">Why it is safe</span></p>
+    <h2 data-i18n="s4.h2">Four things the contract will not let happen.</h2>
+    <p class="deck" data-i18n="s4.deck">Each one is an invariant in the spec, a check in the validator, and a test on both sides of the blueprint.</p>
   </div>
 
   <div class="body">
     <div class="grid2">
       <div class="cell">
         <span class="n">01</span>
-        <p class="claim">The draw nobody can steer.</p>
-        <p class="copy">Every member sends 32 bytes with their first contribution, before any order exists. The order is computed inside the validator when round one closes, from commitments already fixed. The organizer cannot see a commitment early, and cannot reorder the result. Fixed vectors pin the same function on both sides of the blueprint.</p>
+        <p class="claim" data-i18n="s4.c1.claim">The draw nobody can steer.</p>
+        <p class="copy" data-i18n="s4.c1.copy">Every member sends 32 bytes with their first contribution, before any order exists. The order is computed inside the validator when round one closes, from commitments already fixed. The organizer cannot see a commitment early, and cannot reorder the result. Fixed vectors pin the same function on both sides of the blueprint.</p>
       </div>
       <div class="cell">
         <span class="n">02</span>
-        <p class="claim">The deadline that ends a stuck round.</p>
-        <p class="copy">Every round carries a deadline. After it, anyone may cancel: contributors get their money and their bond back, the token burns, nothing stays at the script. Proven on preprod &mdash; a 90-second round, the third member never paid, 22.5 ADA returned to each of the two who did.</p>
+        <p class="claim" data-i18n="s4.c2.claim">The deadline that ends a stuck round.</p>
+        <p class="copy" data-i18n="s4.c2.copy">Every round carries a deadline. After it, anyone may cancel: contributors get their money and their bond back, the token burns, nothing stays at the script. Proven on preprod &mdash; a 90-second round, the third member never paid, 22.5 ADA returned to each of the two who did.</p>
       </div>
       <div class="cell">
         <span class="n">03</span>
-        <p class="claim">The datum is revalidated on every spend.</p>
-        <p class="copy">Before any redeemer logic: three unique members, an order that is a permutation of them, a positive contribution, commission within 0 to 1000 basis points, round equal to collected plus one, and both histories duplicate-free subsets of the roster. A datum that does not describe a natillera moves nothing.</p>
+        <p class="claim" data-i18n="s4.c3.claim">The datum is revalidated on every spend.</p>
+        <p class="copy" data-i18n="s4.c3.copy">Before any redeemer logic: three unique members, an order that is a permutation of them, a positive contribution, commission within 0 to 1000 basis points, round equal to collected plus one, and both histories duplicate-free subsets of the roster. A datum that does not describe a natillera moves nothing.</p>
       </div>
       <div class="cell">
         <span class="n">04</span>
-        <p class="claim">The amounts are exact.</p>
-        <p class="copy">A contribution raises the pot by exactly one share. A payout pays exactly one member. Commission is capped at 10% at creation and cannot be raised afterwards. The state token mints only by consuming the seed UTxO, exactly once, so a second club on the same policy is impossible.</p>
+        <p class="claim" data-i18n="s4.c4.claim">The amounts are exact.</p>
+        <p class="copy" data-i18n="s4.c4.copy">A contribution raises the pot by exactly one share. A payout pays exactly one member. Commission is capped at 10% at creation and cannot be raised afterwards. The state token mints only by consuming the seed UTxO, exactly once, so a second club on the same policy is impossible.</p>
       </div>
     </div>
   </div>
@@ -463,35 +463,35 @@
 <!-- 05 · what it costs ------------------------------------------------ -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">04</span><span class="sep">/</span>What it costs</p>
-    <h2>Adoption is free. Revenue is opt-in.</h2>
-    <p class="deck">A family that never changes the commission never pays us anything.</p>
+    <p class="kicker"><span class="idx">04</span><span class="sep">/</span><span data-i18n="s5.kicker">What it costs</span></p>
+    <h2 data-i18n="s5.h2">Adoption is free. Revenue is opt-in.</h2>
+    <p class="deck" data-i18n="s5.deck">A family that never changes the commission never pays us anything.</p>
   </div>
 
   <div class="body">
     <div class="spec" style="margin-bottom:10mm">
-      <div><div class="k">Commission</div><div class="v">0% default<br>10% ceiling</div></div>
-      <div><div class="k">Revenue</div><div class="v">1&ndash;2% of a pot<br>opt-in, per club</div></div>
-      <div><div class="k">Reminders</div><div class="v">subscription<br>phase 2</div></div>
-      <div><div class="k">Insurance</div><div class="v">collector backstop<br>phase 2</div></div>
-      <div><div class="k">Taken today</div><div class="v">nothing</div></div>
+      <div><div class="k" data-i18n="s5.spec.commission">Commission</div><div class="v" data-i18n="s5.spec.commission.v">0% default<br>10% ceiling</div></div>
+      <div><div class="k" data-i18n="s5.spec.revenue">Revenue</div><div class="v" data-i18n="s5.spec.revenue.v">1&ndash;2% of a pot<br>opt-in, per club</div></div>
+      <div><div class="k" data-i18n="s5.spec.reminders">Reminders</div><div class="v" data-i18n="s5.spec.reminders.v">subscription<br>phase 2</div></div>
+      <div><div class="k" data-i18n="s5.spec.insurance">Insurance</div><div class="v" data-i18n="s5.spec.insurance.v">collector backstop<br>phase 2</div></div>
+      <div><div class="k" data-i18n="s5.spec.today">Taken today</div><div class="v" data-i18n="s5.spec.today.v">nothing</div></div>
     </div>
 
     <div class="cols" style="flex:1">
       <div class="col">
-        <span class="numlabel">Why zero is the wedge</span>
-        <p class="copy" style="font-size:10pt">A natillera is a trust product. Asking a family to pay before it has run one round on chain is asking it to pay to be convinced, so the default is zero and the first club costs nothing but the network fee.</p>
-        <p class="copy" style="font-size:10pt;margin-top:4mm">Commission is a per-club number the organizer sets at creation. A family that chooses to pay is usually one where running the queue is real work: 1% or 2% is the point where revenue starts.</p>
+        <span class="numlabel" data-i18n="s5.zero.label">Why zero is the wedge</span>
+        <p class="copy" data-i18n="s5.zero.p1" style="font-size:10pt">A natillera is a trust product. Asking a family to pay before it has run one round on chain is asking it to pay to be convinced, so the default is zero and the first club costs nothing but the network fee.</p>
+        <p class="copy" data-i18n="s5.zero.p2" style="font-size:10pt;margin-top:4mm">Commission is a per-club number the organizer sets at creation. A family that chooses to pay is usually one where running the queue is real work: 1% or 2% is the point where revenue starts.</p>
       </div>
       <div class="col">
-        <span class="numlabel">An illustration, labelled as one</span>
-        <p class="copy" style="font-size:10pt">Ten members at 100 ADA put 1,000 ADA in the pot each round. At 1% that is 10 ADA a round, and 100 ADA over the ten rounds of one cycle.</p>
-        <p class="copy" style="font-size:10pt;margin-top:4mm"><b>This is arithmetic, not a forecast.</b> There are no paying customers yet, and the deck will not pretend there are. The reminders tier and the insurance line also need something we do not have: a schedule that survives a missed payment, and an underwriter or reserve pool.</p>
+        <span class="numlabel" data-i18n="s5.illus.label">An illustration, labelled as one</span>
+        <p class="copy" data-i18n="s5.illus.p1" style="font-size:10pt">Ten members at 100 ADA put 1,000 ADA in the pot each round. At 1% that is 10 ADA a round, and 100 ADA over the ten rounds of one cycle.</p>
+        <p class="copy" data-i18n="s5.illus.p2" style="font-size:10pt;margin-top:4mm"><b>This is arithmetic, not a forecast.</b> There are no paying customers yet, and the deck will not pretend there are. The reminders tier and the insurance line also need something we do not have: a schedule that survives a missed payment, and an underwriter or reserve pool.</p>
       </div>
     </div>
   </div>
 
-  <div class="closing"><b>What the chain does not do.</b> It moves the money; it does not chase it. Late payment is not enforced on chain, so the bookkeeping engine computes late fees, amortisation and the December liquidation off chain, and nothing in the contract collects a debt. That gap is phase 2, named here rather than blurred.</div>
+  <div class="closing" data-i18n="s5.closing"><b>What the chain does not do.</b> It moves the money; it does not chase it. Late payment is not enforced on chain, so the bookkeeping engine computes late fees, amortisation and the December liquidation off chain, and nothing in the contract collects a debt. That gap is phase 2, named here rather than blurred.</div>
 
   <div class="foot"><span>Natillera Familiar</span><span class="pg">05 / 09</span></div>
 </section>
@@ -499,9 +499,9 @@
 <!-- 06 · why cardano -------------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">05</span><span class="sep">/</span>Why Cardano</p>
-    <h2>One state object. One round. One turn.</h2>
-    <p class="deck">The eUTxO model is the reason this fits, not a detail we work around.</p>
+    <p class="kicker"><span class="idx">05</span><span class="sep">/</span><span data-i18n="s6.kicker">Why Cardano</span></p>
+    <h2 data-i18n="s6.h2">One state object. One round. One turn.</h2>
+    <p class="deck" data-i18n="s6.deck">The eUTxO model is the reason this fits, not a detail we work around.</p>
   </div>
 
   <div class="body">
@@ -510,30 +510,30 @@
         <div class="rows">
           <div class="row">
             <span class="n">01</span>
-            <p class="claim">One UTxO is the whole club.</p>
-            <p class="copy">Roster, order, round and both histories live in one datum behind one native token. One state object, one round, one turn is a fact about the ledger rather than a diagram in a whitepaper.</p>
+            <p class="claim" data-i18n="s6.r1.claim">One UTxO is the whole club.</p>
+            <p class="copy" data-i18n="s6.r1.copy">Roster, order, round and both histories live in one datum behind one native token. One state object, one round, one turn is a fact about the ledger rather than a diagram in a whitepaper.</p>
           </div>
           <div class="row">
             <span class="n">02</span>
-            <p class="claim">Two clubs never queue behind each other.</p>
-            <p class="copy">Each natillera is a separate UTxO, so a stalled round in one family cannot block a payment in another. An account-based contract would have to engineer that isolation; here it is the default.</p>
+            <p class="claim" data-i18n="s6.r2.claim">Two clubs never queue behind each other.</p>
+            <p class="copy" data-i18n="s6.r2.copy">Each natillera is a separate UTxO, so a stalled round in one family cannot block a payment in another. An account-based contract would have to engineer that isolation; here it is the default.</p>
           </div>
           <div class="row">
             <span class="n">03</span>
-            <p class="claim">The fee stays below the money moved.</p>
-            <p class="copy">A round costs a deterministic fee, so contributing ten ADA is still worth doing. And no operator holds the pot between rounds, so there is no custodian to trust with it.</p>
+            <p class="claim" data-i18n="s6.r3.claim">The fee stays below the money moved.</p>
+            <p class="copy" data-i18n="s6.r3.copy">A round costs a deterministic fee, so contributing ten ADA is still worth doing. And no operator holds the pot between rounds, so there is no custodian to trust with it.</p>
           </div>
         </div>
       </div>
 
       <div class="col col-1">
-        <span class="numlabel">Why now is tooling</span>
+        <span class="numlabel" data-i18n="s6.tooling.label">Why now is tooling</span>
         <ul class="hair" style="height:auto">
-          <li><b>cardano-init.</b> A CIP-57 blueprint as the only seam between on-chain and off-chain code, and one environment file as the only configuration.</li>
-          <li><b>ContractsLibrary Settings.</b> An emergency pause that already exists, instead of a second admin mechanism of our own invention.</li>
-          <li><b>Aiken 1.1 and MeshJS.</b> Two languages, one blueprint, a stack three people can carry to mainnet.</li>
+          <li data-i18n="s6.tooling.1"><b>cardano-init.</b> A CIP-57 blueprint as the only seam between on-chain and off-chain code, and one environment file as the only configuration.</li>
+          <li data-i18n="s6.tooling.2"><b>ContractsLibrary Settings.</b> An emergency pause that already exists, instead of a second admin mechanism of our own invention.</li>
+          <li data-i18n="s6.tooling.3"><b>Aiken 1.1 and MeshJS.</b> Two languages, one blueprint, a stack three people can carry to mainnet.</li>
         </ul>
-        <p class="copy" style="margin-top:6mm">Rotating savings is not a new idea and we claim no new market. What changed is that the mechanism can now be built and tested end to end by a small team.</p>
+        <p class="copy" data-i18n="s6.tooling.copy" style="margin-top:6mm">Rotating savings is not a new idea and we claim no new market. What changed is that the mechanism can now be built and tested end to end by a small team.</p>
       </div>
     </div>
   </div>
@@ -544,23 +544,23 @@
 <!-- 07 · what ships today --------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">06</span><span class="sep">/</span>What ships today</p>
-    <h2>Counted from the repository, not from a roadmap.</h2>
-    <p class="deck">Every number on this slide can be reproduced on the commit being judged.</p>
+    <p class="kicker"><span class="idx">06</span><span class="sep">/</span><span data-i18n="s7.kicker">What ships today</span></p>
+    <h2 data-i18n="s7.h2">Counted from the repository, not from a roadmap.</h2>
+    <p class="deck" data-i18n="s7.deck">Every number on this slide can be reproduced on the commit being judged.</p>
   </div>
 
   <div class="body">
     <div class="stats">
-      <div class="stat"><span class="k">Aiken checks</span><span class="n">111</span><p class="copy">Asserted beside the validators, including the fifteen invariants and the escapes that took v2 to reach.</p></div>
-      <div class="stat"><span class="k">Off-chain tests</span><span class="n">154</span><p class="copy">Datum and redeemer encoding with Mesh as the oracle, the draw vectors, the bookkeeping engine, alerts, provider selection and the Submit API.</p></div>
-      <div class="stat"><span class="k">Frontend tests</span><span class="n">131</span><p class="copy">The rulebook, the alerts, both palettes at 4.5:1 contrast, and every disabled button that has to explain itself.</p></div>
-      <div class="stat"><span class="k">CLI recipes</span><span class="n">8</span><p class="copy">Status, create, contribute, collect, reorder, close, cancel, alerts. Each refuses to build a transaction it knows is invalid, and says why.</p></div>
-      <div class="stat"><span class="k">Invariants</span><span class="n">15</span><p class="copy">One state object, one-shot token, exact contributions, complete rounds, a conserved pot, a draw nobody can steer, a deadline that ends a stuck round.</p></div>
-      <div class="stat"><span class="k">Defects the chain found</span><span class="n">3</span><p class="copy">And no unit test did. A tuple encoded as <span class="mono">Constr 0</span>; a contribution list compared by position; a bech32 address where a key hash belonged.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.checks.k">Aiken checks</span><span class="n">115</span><p class="copy" data-i18n="s7.checks.copy">Asserted beside the validators, including the sixteen invariants and the escapes that took v3 to reach.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.offchain.k">Off-chain tests</span><span class="n">158</span><p class="copy" data-i18n="s7.offchain.copy">Datum and redeemer encoding with Mesh as the oracle, the draw vectors, the bookkeeping engine, alerts, provider selection and the Submit API.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.frontend.k">Frontend tests</span><span class="n">131</span><p class="copy" data-i18n="s7.frontend.copy">The rulebook, the alerts, both palettes at 4.5:1 contrast, and every disabled button that has to explain itself.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.cli.k">CLI recipes</span><span class="n">10</span><p class="copy" data-i18n="s7.cli.copy">Status, create, contribute, collect, reorder, close, cancel, alerts, pause, resume. Each refuses to build a transaction it knows is invalid, and says why.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.invariants.k">Invariants</span><span class="n">16</span><p class="copy" data-i18n="s7.invariants.copy">One state object, one-shot token, exact contributions, complete rounds, a conserved pot, a draw nobody can steer, a deadline that ends a stuck round.</p></div>
+      <div class="stat"><span class="k" data-i18n="s7.defects.k">Defects the chain found</span><span class="n">3</span><p class="copy" data-i18n="s7.defects.copy">And no unit test did. A tuple encoded as <span class="mono">Constr 0</span>; a contribution list compared by position; a bech32 address where a key hash belonged.</p></div>
     </div>
   </div>
 
-  <p class="closing" style="margin-top:8mm;border-top:0;padding-top:0">One CI pipeline boots a real Yaci devnet and fails hard if the round trip does not run. A green build here is evidence, not a green checkmark.</p>
+  <p class="closing" data-i18n="s7.closing" style="margin-top:8mm;border-top:0;padding-top:0">One CI pipeline boots a real Yaci devnet and fails hard if the round trip does not run. A green build here is evidence, not a green checkmark.</p>
 
   <div class="foot"><span>Natillera Familiar</span><span class="pg">07 / 09</span></div>
 </section>
@@ -568,37 +568,37 @@
 <!-- 08 · what limits it ----------------------------------------------- -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">07</span><span class="sep">/</span>What limits it</p>
-    <h2>Seventeen findings. Fourteen closed with evidence.</h2>
-    <p class="deck">The audit is in the repository, ranked by severity, with the status and the evidence of every finding written down.</p>
+    <p class="kicker"><span class="idx">07</span><span class="sep">/</span><span data-i18n="s8.kicker">What limits it</span></p>
+    <h2 data-i18n="s8.h2">Seventeen findings. Fourteen closed with evidence.</h2>
+    <p class="deck" data-i18n="s8.deck">The audit is in the repository, ranked by severity, with the status and the evidence of every finding written down.</p>
   </div>
 
   <div class="body">
     <div class="cols" style="flex:1">
       <div class="col col-1">
-        <span class="numlabel">The audit, counted</span>
+        <span class="numlabel" data-i18n="s8.audit.label">The audit, counted</span>
         <div class="spec" style="grid-auto-flow:row; grid-auto-columns:auto; grid-auto-rows:1fr; border-bottom:0">
-          <div style="border-left:0;padding-left:0"><div class="k">Raised</div><div class="v">17</div></div>
-          <div style="border-left:0;padding-left:0"><div class="k">Closed, with evidence</div><div class="v">13</div></div>
-          <div style="border-left:0;padding-left:0"><div class="k">Proven on preprod before the fix</div><div class="v">2</div></div>
-          <div style="border-left:0;padding-left:0"><div class="k">Accepted, deliberate</div><div class="v">3</div></div>
-          <div style="border-left:0;padding-left:0;border-bottom:0"><div class="k">Still open</div><div class="v">1</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.raised.k">Raised</div><div class="v" data-i18n="s8.raised.v">17</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.closed.k">Closed, with evidence</div><div class="v" data-i18n="s8.closed.v">13</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.proven.k">Proven on preprod before the fix</div><div class="v" data-i18n="s8.proven.v">2</div></div>
+          <div style="border-left:0;padding-left:0"><div class="k" data-i18n="s8.accepted.k">Accepted, deliberate</div><div class="v" data-i18n="s8.accepted.v">3</div></div>
+          <div style="border-left:0;padding-left:0;border-bottom:0"><div class="k" data-i18n="s8.open.k">Still open</div><div class="v" data-i18n="s8.open.v">1</div></div>
         </div>
       </div>
 
       <div class="col col-2">
-        <span class="numlabel">Closed on purpose, or still open</span>
+        <span class="numlabel" data-i18n="s8.list.label">Closed on purpose, or still open</span>
         <ul class="hair">
-          <li><b>One signature per member &mdash; accepted.</b> A consequence of eUTxO. Each member signs their own payment; a treasurer cannot sign for another, and that is correct.</li>
-          <li><b>Commission is immutable &mdash; accepted.</b> An organizer cannot raise the fee on a club already running. The cost is that a club which wants to change it must start again.</li>
-          <li><b>The state token does not transfer &mdash; accepted.</b> The migration path is a new natillera and a table, not a handover of an existing one.</li>
-          <li><b>Scheduled alerts &mdash; open.</b> The CLI reads the chain and reports what needs attention today; nothing pushes that to a member yet.</li>
+          <li data-i18n="s8.li1"><b>One signature per member &mdash; accepted.</b> A consequence of eUTxO. Each member signs their own payment; a treasurer cannot sign for another, and that is correct.</li>
+          <li data-i18n="s8.li2"><b>Commission is immutable &mdash; accepted.</b> An organizer cannot raise the fee on a club already running. The cost is that a club which wants to change it must start again.</li>
+          <li data-i18n="s8.li3"><b>The state token does not transfer &mdash; accepted.</b> The migration path is a new natillera and a table, not a handover of an existing one.</li>
+          <li data-i18n="s8.li4"><b>Scheduled alerts &mdash; open.</b> The CLI reads the chain and reports what needs attention today; nothing pushes that to a member yet.</li>
         </ul>
       </div>
     </div>
   </div>
 
-  <div class="closing"><b>Also stated, because a judge will find it.</b> The validators have not been independently audited. ContractsLibrary Settings is v0.1.0, pre-release and unaudited, and both versions are pinned to move together. Four failed-attempt natilleras sit on preprod under superseded script hashes, 25 tADA each. It is testnet, it is worth nothing, and the deck says so anyway.</div>
+  <div class="closing" data-i18n="s8.closing"><b>Also stated, because a judge will find it.</b> The validators have not been independently audited. ContractsLibrary Settings is v0.1.0, pre-release and unaudited, and both versions are pinned to move together. Four failed-attempt natilleras sit on preprod under superseded script hashes, 25 tADA each. It is testnet, it is worth nothing, and the deck says so anyway.</div>
 
   <div class="foot"><span>Natillera Familiar</span><span class="pg">08 / 09</span></div>
 </section>
@@ -606,28 +606,28 @@
 <!-- 09 · the ask ------------------------------------------------------ -->
 <section class="slide">
   <div class="hd">
-    <p class="kicker"><span class="idx">08</span><span class="sep">/</span>The ask</p>
-    <h2>Ninety days, and two things the money buys.</h2>
-    <p class="deck">The protocol is complete enough to try with a club we know. That is the next test, and the one that matters.</p>
+    <p class="kicker"><span class="idx">08</span><span class="sep">/</span><span data-i18n="s9.kicker">The ask</span></p>
+    <h2 data-i18n="s9.h2">Ninety days, and two things the money buys.</h2>
+    <p class="deck" data-i18n="s9.deck">The protocol is complete enough to try with a club we know. That is the next test, and the one that matters.</p>
   </div>
 
   <div class="body">
     <div class="cols" style="flex:1">
       <div class="col col-1">
-        <span class="numlabel">The prize, named once</span>
-        <p class="copy" style="font-size:10pt">The published pool is <b>$10,000 / $6,000 / $4,000</b>, with Demeter plans beyond it. We are asking for whichever place the judges decide, and we will spend it on two things rather than three.</p>
+        <span class="numlabel" data-i18n="s9.prize.label">The prize, named once</span>
+        <p class="copy" data-i18n="s9.prize.copy" style="font-size:10pt">The published pool is <b>$10,000 / $6,000 / $4,000</b>, with Demeter plans beyond it. We are asking for whichever place the judges decide, and we will spend it on two things rather than three.</p>
       </div>
       <div class="col col-2">
         <div class="rows">
           <div class="row">
             <span class="n">01</span>
-            <p class="claim">An independent audit of the two validators.</p>
-            <p class="copy">Before a family puts real money in. There is no quote yet, so no number is named here.</p>
+            <p class="claim" data-i18n="s9.r1.claim">An independent audit of the two validators.</p>
+            <p class="copy" data-i18n="s9.r1.copy">Before a family puts real money in. There is no quote yet, so no number is named here.</p>
           </div>
           <div class="row">
             <span class="n">02</span>
-            <p class="claim">Demeter credits, for the chain we do not own.</p>
-            <p class="copy">To keep a preview and then a mainnet deployment funded while pilot clubs run, without asking relatives to pay our infrastructure bill.</p>
+            <p class="claim" data-i18n="s9.r2.claim">Demeter credits, for the chain we do not own.</p>
+            <p class="copy" data-i18n="s9.r2.copy">To keep a preview and then a mainnet deployment funded while pilot clubs run, without asking relatives to pay our infrastructure bill.</p>
           </div>
         </div>
       </div>
@@ -635,21 +635,21 @@
 
     <div class="tl" style="margin-top:9mm">
       <div>
-        <span class="when">Days 0&ndash;30</span>
-        <p>Audit the validators. Ship the Settings pause on collect and prove it on a live devnet round trip.</p>
+        <span class="when" data-i18n="s9.t1.when">Days 0&ndash;30</span>
+        <p data-i18n="s9.t1.p">Audit the validators. Ship the Settings pause on collect and prove it on a live devnet round trip.</p>
       </div>
       <div>
-        <span class="when">Days 31&ndash;60</span>
-        <p>Late payment, late fee and expulsion by member vote. First pilot natillera on preview with a real roster.</p>
+        <span class="when" data-i18n="s9.t2.when">Days 31&ndash;60</span>
+        <p data-i18n="s9.t2.p">Late payment, late fee and expulsion by member vote. First pilot natillera on preview with a real roster.</p>
       </div>
       <div>
-        <span class="when">Days 61&ndash;90</span>
-        <p>Mainnet beta once the audit clears. Three pilot clubs, and a reminders tier priced against what they ask for.</p>
+        <span class="when" data-i18n="s9.t3.when">Days 61&ndash;90</span>
+        <p data-i18n="s9.t3.p">Mainnet beta once the audit clears. Three pilot clubs, and a reminders tier priced against what they ask for.</p>
       </div>
     </div>
   </div>
 
-  <p class="closing" style="margin-top:6mm;border-top:0;padding-top:0"><b>Not in the ask.</b> No invented user numbers, no claimed partnerships, no logo wall. Three people, a repository, and a protocol that runs.</p>
+  <p class="closing" data-i18n="s9.closing" style="margin-top:6mm;border-top:0;padding-top:0"><b>Not in the ask.</b> No invented user numbers, no claimed partnerships, no logo wall. Three people, a repository, and a protocol that runs.</p>
 
   <div class="foot"><span>Natillera Familiar</span><span class="pg">09 / 09</span></div>
 </section>

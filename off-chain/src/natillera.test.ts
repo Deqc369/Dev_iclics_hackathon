@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { serializeData, deserializeDatum, type UTxO } from "@meshsdk/core";
 
 import { bundledBlueprint, hasBundledBlueprint, type GiftCardProvider } from "./contract.js";
+import type { SettingsDeployment } from "./settings.js";
 import {
   aportarRedeemer,
   BASIS_POINTS,
@@ -121,13 +122,26 @@ function fakeProvider(utxos: UTxO[]): GiftCardProvider {
   } as unknown as GiftCardProvider;
 }
 
-/** A contract whose flows are refused before any build or wallet access. */
+/**
+ * A contract whose flows are refused before any build or wallet access.
+ *
+ * v3: it carries a Settings deployment, because the Settings script hash is a
+ * validator parameter: without it the state address (and so the UTxO these
+ * fixtures describe) would not exist. The "no Settings" case has its own test.
+ */
+const TEST_DEPLOYMENT: SettingsDeployment = {
+  seedUtxo: { txHash: "ee".repeat(32), outputIndex: 0 },
+  authKeyHash: ORGANIZER,
+  applyDelay: 0,
+};
+
 function offlineContract(provider: GiftCardProvider = fakeProvider([])): NatilleraContract {
   return new NatilleraContract({
     provider,
     wallet: undefined as never,
     network: "preview",
     seed: SEED,
+    settings: { deployment: TEST_DEPLOYMENT },
   });
 }
 
@@ -1139,7 +1153,13 @@ describe("contracts-library Settings gate (v3)", () => {
     // Fail closed: without the instance there is no `pause_protocol` to read, so
     // the transaction the validator would reject is never built. This is the
     // sentence the CLI prints.
-    await expect(offlineContract().collect()).rejects.toThrow(
+    const noSettings = new NatilleraContract({
+      provider: fakeProvider([]),
+      wallet: undefined as never,
+      network: "preview",
+      seed: SEED,
+    });
+    await expect(noSettings.collect()).rejects.toThrow(
       "This natillera needs the contracts-library Settings reference: pass `settings`",
     );
   });
@@ -1171,11 +1191,12 @@ describe("contracts-library Settings gate (v3)", () => {
         plutusData: "d8799f80d8799fd8799f80ffffffff",
       },
     };
-    const part = settingsReferencePart(utxo) as {
+    const part = settingsReferencePart(utxo) as unknown as {
       kind?: string;
-      utxo?: { input: { txHash: string; outputIndex: number } };
+      utxo?: { txHash: string; outputIndex: number };
     };
     expect(part.kind).toBe("referenceInput");
-    expect(part.utxo?.input).toEqual({ txHash: "cc".repeat(32), outputIndex: 2 });
+    expect(part.utxo?.txHash).toBe("cc".repeat(32));
+    expect(part.utxo?.outputIndex).toBe(2);
   });
 });

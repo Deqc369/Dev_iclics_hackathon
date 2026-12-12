@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natillera Familiar — pitch deck</title>
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  :root {
+    --ink: #14161b;
+    --ink-soft: #3f4550;
+    --ink-faint: #6b7280;
+    --paper: #fbfaf6;
+    --rule: #d8d2c4;
+    --wash: #efeade;
+    --accent: #0d5a4c;
+    --accent-2: #96411a;
+    --good: #0d5a4c;
+    --later: #96411a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #e7e4dc;
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 12.5pt;
+    line-height: 1.48;
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .slide {
+    position: relative;
+    width: 297mm;
+    height: 210mm;
+    padding: 15mm 18mm 13mm;
+    background: var(--paper);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .slide:last-of-type {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  @media screen {
+    body { padding: 12mm 0; background: #dcd8cf; }
+    .slide { margin: 0 auto 10mm; box-shadow: 0 3px 16px rgba(0, 0, 0, .2); }
+  }
+
+  @media print {
+    html, body { background: #fff; }
+    .slide { margin: 0; box-shadow: none; }
+  }
+
+  /* ---------- shared type ---------- */
+
+  .kicker {
+    margin: 0 0 4mm;
+    font-size: 8.6pt;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  h1, h2 {
+    font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  h1 { font-size: 48pt; line-height: 1.02; }
+  h2 { font-size: 27pt; line-height: 1.12; margin-bottom: 6mm; }
+
+  p { margin: 0 0 4mm; }
+  p:last-child { margin-bottom: 0; }
+
+  .lede {
+    font-size: 15pt;
+    line-height: 1.38;
+    color: var(--ink-soft);
+    max-width: 205mm;
+  }
+
+  strong { font-weight: 700; }
+  em { font-style: italic; }
+
+  .hairline {
+    border: 0;
+    border-top: 1.6pt solid var(--rule);
+    margin: 0 0 6mm;
+    width: 100%;
+  }
+
+  /* ---------- layout helpers ---------- */
+
+  .cols { display: flex; gap: 12mm; }
+  .col { flex: 1 1 0; min-width: 0; }
+  .col-wide { flex: 1.35 1 0; }
+  .col-narrow { flex: .8 1 0; }
+
+  .stack { display: flex; flex-direction: column; gap: 4mm; }
+
+  .card {
+    background: var(--wash);
+    border-left: 3pt solid var(--accent);
+    padding: 6mm 7mm;
+  }
+
+  .card.warn { border-left-color: var(--accent-2); }
+  .card.plain { background: none; border-left: 0; border-top: 1pt solid var(--rule); padding: 5mm 0 0; }
+
+  .label {
+    display: block;
+    font-size: 8.4pt;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 2.5mm;
+  }
+  .label.later { color: var(--later); }
+  .label.faint { color: var(--ink-faint); }
+
+  ul { margin: 0; padding: 0; list-style: none; }
+  ul.ticks li {
+    position: relative;
+    padding-left: 7mm;
+    margin-bottom: 3.5mm;
+    line-height: 1.42;
+  }
+  ul.ticks li:last-child { margin-bottom: 0; }
+  ul.ticks li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 2.6mm;
+    width: 2.6mm;
+    height: 2.6mm;
+    background: var(--accent);
+  }
+  ul.ticks.muted li::before { background: var(--accent-2); }
+
+  ol.steps { margin: 0; padding: 0 0 0 0; list-style: none; counter-reset: step; }
+  ol.steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 10mm;
+    margin-bottom: 4mm;
+    line-height: 1.42;
+  }
+  ol.steps li:last-child { margin-bottom: 0; }
+  ol.steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: Georgia, serif;
+    font-size: 12pt;
+    line-height: 1.3;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .big-number {
+    font-family: Georgia, serif;
+    font-size: 30pt;
+    line-height: 1;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 2mm;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 7.6pt;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: .8mm 2mm;
+    border: .9pt solid currentColor;
+    vertical-align: .4mm;
+    white-space: nowrap;
+  }
+  .badge.ship { color: var(--good); }
+  .badge.next { color: var(--later); }
+
+  /* ---------- footer ---------- */
+
+  .foot {
+    margin-top: auto;
+    padding-top: 5mm;
+    border-top: .8pt solid var(--rule);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 8.4pt;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* ---------- slide 1 ---------- */
+
+  .slide:first-of-type { justify-content: center; padding-left: 24mm; padding-right: 24mm; }
+  .slide:first-of-type h1 { margin-bottom: 7mm; }
+  .title-mark {
+    width: 26mm;
+    height: 3.2mm;
+    background: var(--accent);
+    margin-bottom: 9mm;
+  }
+  .title-line {
+    font-family: Georgia, serif;
+    font-size: 17.5pt;
+    line-height: 1.42;
+    color: var(--ink-soft);
+    max-width: 200mm;
+    margin-bottom: 12mm;
+  }
+  .team {
+    display: flex;
+    gap: 14mm;
+    border-top: 1.6pt solid var(--rule);
+    padding-top: 6mm;
+    max-width: 235mm;
+  }
+  .team div { flex: 1 1 0; }
+  .team .who { display: block; font-size: 10.5pt; font-weight: 600; line-height: 1.3; }
+  .team .handle { display: block; font-size: 9.6pt; color: var(--accent); margin-top: 1mm; }
+
+  /* ---------- slide 7 inventory ---------- */
+
+  .inventory { display: flex; gap: 9mm; }
+  .inventory .col { display: flex; flex-direction: column; gap: 3.6mm; }
+
+  .item { display: flex; gap: 4mm; align-items: baseline; }
+  .item .count {
+    font-family: Georgia, serif;
+    font-size: 19pt;
+    line-height: 1;
+    color: var(--accent);
+    min-width: 22mm;
+    flex: 0 0 auto;
+  }
+  .item .what { font-size: 11pt; line-height: 1.38; color: var(--ink-soft); }
+  .item .what b { color: var(--ink); }
+
+  .phase2 {
+    margin-top: 7mm;
+    background: var(--wash);
+    border-left: 3pt solid var(--accent-2);
+    padding: 5mm 6mm;
+    font-size: 11pt;
+    line-height: 1.42;
+  }
+
+  /* ---------- slide 8 ---------- */
+
+  .milestones { display: flex; gap: 8mm; margin-top: 2mm; }
+  .milestones > div { flex: 1 1 0; border-top: 2pt solid var(--accent); padding-top: 4mm; }
+  .milestones .when {
+    font-size: 8.6pt; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; display: block; margin-bottom: 2mm;
+  }
+  .milestones p { font-size: 11pt; line-height: 1.4; color: var(--ink-soft); margin: 0; }
+
+  .note {
+    font-size: 9.4pt;
+    color: var(--ink-faint);
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<!-- 1 ---------------------------------------------------------------- -->
+<section class="slide">
+  <div class="title-mark" aria-hidden="true"></div>
+  <p class="kicker">Cardano DevX Hackathon 2026</p>
+  <h1>Natillera Familiar</h1>
+  <p class="title-line">The savings club Latin America already runs on paper and trust, with the notebook replaced by a contract.</p>
+  <div class="team">
+    <div>
+      <span class="who">Valentina Betancur Morales</span>
+      <span class="handle">@valebe6</span>
+    </div>
+    <div>
+      <span class="who">Santiago Uribe Rengifo</span>
+      <span class="handle">@Santyur19</span>
+    </div>
+    <div>
+      <span class="who">Daniel Esteban Quintero Castrillon</span>
+      <span class="handle">@Deqc369</span>
+    </div>
+  </div>
+  <div class="foot">
+    <span>A rotating savings club, on chain</span>
+    <span>01 / 08</span>
+  </div>
+</section>
+
+<!-- 2 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">The problem</p>
+  <h2>A notebook, a promise, and one person holding the cash.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col col-wide">
+      <span class="label">How a natillera runs today</span>
+      <ol class="steps">
+        <li>Eight to twelve relatives, neighbours or coworkers agree on one thing: everyone pays the same amount every week or every month.</li>
+        <li>They settle the turn order at the start, usually by drawing numbers, and someone writes it in a notebook.</li>
+        <li>Each round, one person collects the whole pot. By the last round, everyone has collected exactly once.</li>
+        <li>The person with the notebook, or the person with the cash, keeps the record of who has already paid.</li>
+      </ol>
+    </div>
+
+    <div class="col">
+      <span class="label">The two ways it already breaks</span>
+      <div class="stack">
+        <div class="card warn">
+          <p><strong>The collector leaves with the pot.</strong> One round's money sits with one person before it is handed over. If that person disappears, the club loses the round and the trust that held it together.</p>
+        </div>
+        <div class="card warn">
+          <p><strong>The record is someone's word.</strong> When two people remember paying differently, the notebook decides. Whoever holds the notebook holds the argument.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:6mm">There is no market statistic on this slide. We are not going to quote a number we cannot source, and a judge who catches one invented figure is right to discount everything else. What is on this slide is the mechanism, and the people reading it have seen it happen.</p>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>02 / 08</span>
+  </div>
+</section>
+
+<!-- 3 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">The product</p>
+  <h2>Same club. Same people. The notebook is a contract.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col col-wide">
+      <p class="lede">A family opens a natillera by naming the roster, the turn order, the amount per round and the organizer. From then on every contribution is a transaction, the pot is locked at a script address instead of in someone's account, and the turn's member collects it in the open. The organizer keeps the job they already had, deciding the queue and changing it only when a strict majority of members agrees, and loses the one job nobody should have had: holding the money.</p>
+      <p class="note" style="margin-top:5mm">The natillera is one UTxO. Its state token is minted once from the organizer's seed, so the group is a single object on chain with one public history.</p>
+    </div>
+
+    <div class="col col-narrow">
+      <div class="card">
+        <span class="label">What a member does</span>
+        <ul class="ticks">
+          <li>Join a natillera the family created with its roster and turn order.</li>
+          <li>Contribute once per round, in a transaction they sign themselves.</li>
+          <li>Collect the pot when their turn comes, exactly once.</li>
+          <li>Check the record any time, without asking the organizer.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card plain" style="margin-top:6mm">
+    <p style="font-family:Georgia,serif;font-size:16pt;line-height:1.34;color:var(--ink);margin:0">Money never rests with the organizer. Every lovelace sits at the validator until the round closes and the turn's member collects it.</p>
+  </div>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>03 / 08</span>
+  </div>
+</section>
+
+<!-- 4 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">Security</p>
+  <h2>We found a way to drain the pot, and then closed it.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col">
+      <span class="label later">The finding</span>
+      <p>An independent verification pass asked one question: what if the datum is a lie? A token minted legitimately can still be handed to the validator by an ordinary key spend no validator sees. A crafted datum there, say <em>round 3</em> with an empty <em>collected</em> list, would pay a third turn and erase the first two. The pot moves, and the history that would have caught it is gone.</p>
+      <p>The mint policy cannot stop this. It is parameterised by the seed and the validator by the policy id, so naming the script hash inside the policy is a fixed-point equation.</p>
+    </div>
+
+    <div class="col">
+      <span class="label">The fix</span>
+      <p>Before any redeemer logic, on every spend including <em>Cerrar</em>, the whole datum shape is re-checked: three unique members, <em>order</em> a permutation of <em>members</em>, a positive contribution, commission within 0 to 1000 basis points, <em>round</em> equal to <em>collected</em> plus one and inside the roster bounds, both histories duplicate-free subsets of the roster.</p>
+      <p><strong>It fails closed.</strong> A datum that does not describe a natillera cannot move a lovelace, so the pot is guarded where the money is, not only where the token is minted. That is invariant I11, with its own tests in the validator file.</p>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:6mm">
+    <div class="col card plain">
+      <span class="label">One-shot state token</span>
+      <p style="margin:0">The token mints only by consuming the seed UTxO, exactly one. A second club on the same policy is impossible.</p>
+    </div>
+    <div class="col card plain">
+      <span class="label">Commission is capped</span>
+      <p style="margin:0">Ceiling of 10% of the round pot, enforced at creation and on every spend. The default is 0%, and the organizer cannot raise it later.</p>
+    </div>
+    <div class="col card plain">
+      <span class="label">Exact amounts only</span>
+      <p style="margin:0">A contribution raises the pot by exactly one share; a payout pays exactly one member. Nothing is rounded in anyone's favour.</p>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:5mm">Honest limits: the protocol has not been independently audited, and the ContractsLibrary Settings package is pre-release (v0.1.0) and unaudited. Both are pinned, and both are on the list for the months after the hackathon.</p>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>04 / 08</span>
+  </div>
+</section>
+
+<!-- 5 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">Business model</p>
+  <h2>The fee is opt-in, and the default is zero.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col">
+      <span class="label">Why free is the wedge</span>
+      <p>A natillera is a trust product. Charging a family before it has run one round on chain is asking it to pay to be convinced. So the contract ships with <strong>commission = 0 by default</strong>, and a family that never changes that value never pays us anything. The first club costs nothing but the network fee.</p>
+      <p>The commission is a per-natillera number the organizer sets at creation, hard-capped at 10%. A family that wants to pay for the service, typically one where a member is running the queue as real work, sets 1% or 2%. That is the point where revenue starts.</p>
+    </div>
+
+    <div class="col">
+      <span class="label">How revenue arrives</span>
+      <div class="stack">
+        <div class="card">
+          <p style="margin:0"><strong>1–2% of each round's pot.</strong> Charged only when the organizer opts in, taken in the same transaction that pays the turn.</p>
+        </div>
+        <div class="card">
+          <p style="margin:0"><strong>A paid tier.</strong> Automated reminders for members who have not paid, and collector insurance for groups that want a backstop. Subscription, not a cut of the pot.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card plain" style="margin-top:7mm">
+    <p style="margin:0"><strong>Illustrative arithmetic, not a forecast.</strong> Ten members at 100 ADA each put 1,000 ADA in the pot every round. At 1% that is 10 ADA per round, and 100 ADA over the ten rounds of one club cycle. We are labelling this an illustration because we have no paying customers yet and will not pretend otherwise.</p>
+  </div>
+
+  <p class="note" style="margin-top:5mm">The insurance line needs an underwriter or a reserve pool to be worth anything. It is a phase-2 commitment and a conversation to open, not a product we can sell today.</p>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>05 / 08</span>
+  </div>
+</section>
+
+<!-- 6 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">Why now, and why Cardano</p>
+  <h2>One state object, one round, one turn. No global lock.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col">
+      <span class="label">Why the eUTxO model fits</span>
+      <ul class="ticks">
+        <li><strong>One UTxO is the whole club.</strong> Roster, order, round, who paid and who collected live in one datum behind one native token, so <em>one state object, one round, one turn</em> is literal.</li>
+        <li><strong>No global lock.</strong> Two families' rounds are two independent UTxOs, so they never queue behind each other. An account-based contract would have to engineer that isolation.</li>
+        <li><strong>Fees stay below the amount moved.</strong> A round costs a deterministic fee, so contributing a few ADA is still worth doing on chain. A fee that scaled with the pot would make small natilleras pointless.</li>
+      </ul>
+    </div>
+
+    <div class="col col-narrow">
+      <span class="label">Why now</span>
+      <p>Rotating savings is not a new idea and we claim no new market. What changed is the tooling: Aiken 1.1, MeshJS and a settings primitive a small team can assemble.</p>
+      <div class="stack" style="margin-top:5mm">
+        <div class="card">
+          <p style="margin:0"><strong>cardano-init</strong> gave us the contract between on-chain and off-chain code: a CIP-57 blueprint as the only seam, one <em>.env</em> as the only configuration.</p>
+        </div>
+        <div class="card">
+          <p style="margin:0"><strong>ContractsLibrary Settings</strong> gives phase 2 an emergency pause without inventing a second admin mechanism.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>06 / 08</span>
+  </div>
+</section>
+
+<!-- 7 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">What is shipped today</p>
+  <h2>Counted from the repository, not from a roadmap.</h2>
+  <hr class="hairline">
+
+  <div class="inventory">
+    <div class="col">
+      <div class="item">
+        <span class="count">73</span>
+        <span class="what"><b>Aiken checks</b> in the on-chain suite: 66 on the two natillera validators, 7 on the gift-card example. Invariants I1–I11 are asserted beside the code.</span>
+      </div>
+      <div class="item">
+        <span class="count">55</span>
+        <span class="what"><b>Off-chain tests</b> across six suites: datum and redeemer encoding, commission arithmetic, create and reorder validation, provider selection, Settings and Submit API.</span>
+      </div>
+      <div class="item">
+        <span class="count">6</span>
+        <span class="what"><b>CLI recipes</b> for the natillera: status, create, contribute, collect, reorder, close. Each one refuses to build a transaction it knows is invalid, and says why.</span>
+      </div>
+    </div>
+    <div class="col">
+      <div class="item">
+        <span class="count">1</span>
+        <span class="what"><b>Browser frontend.</b> Read the club's state and act on it through a CIP-30 wallet. Every disabled button carries the reason, from the same TypeScript the CLI runs.</span>
+      </div>
+      <div class="item">
+        <span class="count">1</span>
+        <span class="what"><b>CI pipeline</b> on Ubuntu that boots a real Yaci devnet and fails hard if the end-to-end round trip does not run. A green build is evidence, not a green checkmark.</span>
+      </div>
+      <div class="item">
+        <span class="count">11</span>
+        <span class="what"><b>Invariants</b> in the spec, written before the validators and updated with them. One state object, one-shot token, exact contributions, complete rounds, conserved pot.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="phase2">
+    <span class="label later">Phase 2, not shipped, said plainly</span>
+    <p style="margin:0">Emergency pause through ContractsLibrary Settings on <em>Cobrar</em>. Late payments and a late fee. Expulsion by member vote. Non-ADA contributions. These are designed and written in the spec, not in the code you would run today, and the deck will not blur the two.</p>
+  </div>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>07 / 08</span>
+  </div>
+</section>
+
+<!-- 8 ---------------------------------------------------------------- -->
+<section class="slide">
+  <p class="kicker">The ask</p>
+  <h2>What the prize money buys, and the next 90 days.</h2>
+  <hr class="hairline">
+
+  <div class="cols">
+    <div class="col">
+      <span class="label">The ask</span>
+      <p>The published prize pool for this hackathon is <strong>$10k / $6k / $4k</strong>, and Demeter credits come with it. We are asking for whichever place the judges decide, and we will spend it on the three things this project actually needs next.</p>
+      <ul class="ticks" style="margin-top:5mm">
+        <li><strong>An independent audit</strong> of the two validators, before any family puts real money in. We do not have a quote yet, so we are not naming a number.</li>
+        <li><strong>Demeter credits</strong> to keep a preview and then a mainnet deployment funded while pilot clubs run, without asking relatives to pay our infrastructure bill.</li>
+        <li><strong>Time</strong> to finish phase 2, because pause and late payment are the two gaps a real club will hit in its first month.</li>
+      </ul>
+    </div>
+
+    <div class="col col-narrow">
+      <span class="label faint">Not in the ask</span>
+      <p class="note" style="margin:0 0 4mm">No invented user numbers. No claimed partnerships. No logo wall. Three of us, a repository, and a working protocol.</p>
+      <div class="card plain">
+        <span class="label faint">Where we are honest</span>
+        <p class="note" style="margin:0">We have not run a pilot with money yet. The protocol is complete enough to try, on preview, with a club we know. That is the next test and the one that matters.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="milestones">
+    <div>
+      <span class="when">Days 0–30</span>
+      <p>Audit the validators. Ship the ContractsLibrary Settings pause on <em>Cobrar</em> and prove it on a live devnet round trip.</p>
+    </div>
+    <div>
+      <span class="when">Days 31–60</span>
+      <p>Late payments, late fee and member-vote expulsion. Run the first pilot natillera on preview with a real family roster.</p>
+    </div>
+    <div>
+      <span class="when">Days 61–90</span>
+      <p>Mainnet beta with three pilot clubs. Open the collector-insurance conversation and price the reminders tier against what the pilots actually ask for.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>Natillera Familiar</span>
+    <span>08 / 08</span>
+  </div>
+</section>
+
+</body>
+</html>

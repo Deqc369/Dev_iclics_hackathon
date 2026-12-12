@@ -16,6 +16,46 @@ natillera-familiar/
 └── README.md
 ```
 
+## Requirements
+
+| Tool | Version | Why it is needed |
+|------|---------|------------------|
+| Node.js | 22 or later | `@contracts-library/meshjs` requires Node 22+ |
+| `just` | 1.x | every task in this repo is a recipe |
+| Aiken | v1.1.24 | the compiler pinned in `on-chain/aiken.toml` |
+| Java (JDK) | 21 | `yaci-cli` and `yaci-store` are JVM services (devnet only) |
+| Docker | recent | the devnet runs the chain components in containers |
+| git | any | |
+
+## Installation
+
+```bash
+# just -- any of: brew install just / cargo install just / release binary from
+# https://github.com/casey/just#installation
+
+# Aiken v1.1.24 (Linux/macOS)
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aiken-lang/aiken/releases/download/v1.1.24/aiken-installer.sh | sh
+
+# Aiken v1.1.24 (Windows): the release tarball. `tar --force-local` matters —
+# without it Windows tar reads `C:\...` as a remote host and fails.
+#   curl -sL -o aiken.tar.gz https://github.com/aiken-lang/aiken/releases/download/v1.1.24/aiken-x86_64-pc-windows-msvc.tar.gz
+#   tar --force-local -xzf aiken.tar.gz
+#   cp aiken-x86_64-pc-windows-msvc/aiken.exe ~/.local/bin/
+
+# Devnet only (Linux x64 / macOS arm64 — not Windows)
+npm install -g @bloxbean/yaci-devkit@0.12
+
+# Check
+aiken --version   # v1.1.24
+just --version    # 1.x
+node --version    # v22+
+```
+
+Two setup traps, both hit while this project was generated:
+
+- `npx cardano-init` **fails on Windows**: its `postinstall` unpacks the release with `tar`, which reads `C:\...` as a remote host (`tar: Cannot connect to C: resolve failed`). Download the release tarball and extract it with `tar --force-local`, or install on Linux/macOS.
+- `npm install -g @aiken-lang/aikup` can leave `aikup` without its binary when npm blocks the package's `postinstall` script. Installing Aiken from the release archive sidesteps it.
+
 ## Quick Start
 
 ```bash
@@ -62,6 +102,22 @@ just -f off-chain/Justfile redeem <create-tx-hash>
 
 The library is pre-release and not audited: its behavior and script hashes may change between v0.x versions.
 
+## Submitting through a Demeter Submit API
+
+By default a transaction is broadcast through the same Blockfrost-compatible endpoint that fetches the wallet's UTxOs. If you have a separate Submit API resource, you can point only the broadcast step at it: the wallet still signs locally, then hands the signed bytes to the Submit API instead of the fetcher.
+
+That means two resources, and they are not interchangeable. Keep the Blockfrost-compatible one for fetching and building — a Submit API cannot index UTxOs — and add the Submit API one for broadcasting. Demeter scopes each resource to a single service, so the Submit API key does not replace `DEMETER_API_KEY`.
+
+The URL is part of the connection seam, so `SUBMIT_API_URL` goes in the root [`.env`](.env) next to `CARDANO_NETWORK` and `DEMETER_API_KEY`. Its key is a secret: `SUBMIT_API_KEY` goes in the gitignored `off-chain/.env.local`. Leave both unset and nothing changes.
+
+To prove the whole round trip on whatever network you have configured — launch Settings, create a gift card, pause, watch redeem get rejected, unpause, redeem:
+
+```bash
+just -f off-chain/Justfile smoke
+```
+
+It builds its own gift card and needs only a funded wallet, never a devnet faucet, so the same command works against a local devnet or a public network.
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
@@ -92,4 +148,63 @@ The active network is controlled by a single variable — `CARDANO_NETWORK` in [
 ```bash
 CARDANO_NETWORK=preview
 ```
-To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also require a [Demeter](https://demeter.run) API key for that network (`DEMETER_API_KEY`) — set it alongside `CARDANO_NETWORK` in `.env`.
+To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also need a [Demeter](https://demeter.run) key for that network (`DEMETER_API_KEY`), which is a **secret and lives in `off-chain/.env.local`**, not in the committed `.env`.
+
+## Environment variables
+
+Two files, split by whether the value is safe to publish. `.env` is committed and holds the connection seam; `off-chain/.env.local` is gitignored and holds every secret.
+
+| Variable | File | Meaning |
+|----------|------|---------|
+| `CARDANO_NETWORK` | `.env` | `preview`, `preprod` or `mainnet` |
+| `INDEXER_URL` | `.env` | Set by a local devnet's `just dev`. Non-empty means "use the devnet and ignore Demeter" |
+| `YACI_ADMIN_URL` | `.env` | Set by the devnet. The faucet admin API used to fund wallets |
+| `SUBMIT_API_URL` | `.env` | Optional separate submitter (the resource base URL) |
+| `DEMETER_API_KEY` | `.env.local` | Blockfrost-compatible key. Required for fetching and building on a public network |
+| `SUBMIT_API_KEY` | `.env.local` | Key for the Submit API resource named by `SUBMIT_API_URL` |
+| `MNEMONIC` | `.env.local` | 24 words of the wallet that signs and pays. Use a throwaway test wallet |
+
+`off-chain/.env.example` documents both files. Never put a secret in `.env`.
+
+## Production runbook
+
+Order matters: the blueprint has to exist before anything reads it, and Settings has to exist before a gift card is bound to it.
+
+```bash
+# 1. Prove a fresh checkout is green before deploying anything.
+#    This is exactly what CI runs. On Windows the devnet test skips itself;
+#    see Platform notes.
+just clean && just build && just test
+
+# 2. Point at the target network (committed, not secret).
+#    .env  ->  CARDANO_NETWORK=preprod
+
+# 3. Put the secrets in off-chain/.env.local (gitignored):
+#    DEMETER_API_KEY=<blockfrost-compatible key for preprod>
+#    MNEMONIC=<24 words of a funded wallet>
+#    optional: SUBMIT_API_URL / SUBMIT_API_KEY
+
+# 4. Confirm the environment resolves before spending fees. Prints the
+#    bundled validators, what is missing (if anything) and the Settings state.
+just -f off-chain/Justfile dev
+
+# 5. Compile the validators and write the CIP-57 blueprint.
+just build-on-chain
+
+# 6. Deploy the Settings instance. The wallet that runs this is the only one
+#    that can pause or unpause the protocol, so use the project wallet.
+just -f off-chain/Justfile settings-init
+
+# 7. Prove the full round trip on the real network: create, pause, a redeem
+#    that MUST fail, unpause, a redeem that MUST succeed.
+just -f off-chain/Justfile smoke
+
+# 8. Record the deployment in this README (the judges check this): network,
+#    Settings seed tx, policy id and script address of the validators.
+```
+
+`settings.json` (written by step 6) holds only public chain data — the Settings seed UTxO and key hash — so it is meant to be committed. A reset devnet or a network change needs a fresh `settings-init`.
+
+Optional mainnet: repeat steps 2–8 with `CARDANO_NETWORK=mainnet`, a mainnet key and real funds. Nothing else in the code changes.
+
+Not built yet: the frontend (`just frontend`) and the protocol's own validator and tests. Until they exist there is nothing to deploy beyond the generated gift-card example.

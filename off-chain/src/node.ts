@@ -10,6 +10,7 @@ import {
 } from "@meshsdk/core";
 
 import { GiftCardContract } from "./contract.js";
+import { SubmitApiSubmitter } from "./submitapi.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
@@ -40,10 +41,20 @@ export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "blockfrost"; url: string };
 
+/**
+ * An optional, separate submitter: a Demeter Submit API resource.
+ *
+ * A Demeter resource is scoped to one service, so a Submit API key can
+ * broadcast transactions but cannot index UTxOs. When set, it replaces only the
+ * submission half; the provider above stays the fetcher.
+ */
+export type SubmitApiConfig = { url: string; apiKey: string };
+
 export type GiftCardEnv = {
   network: Network;
   networkId: 0 | 1;
   provider: ProviderConfig;
+  submitApi?: SubmitApiConfig;
   mnemonic: string[];
 };
 
@@ -61,6 +72,11 @@ export type EnvResult =
  * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
  * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
  * default preview).
+ *
+ * Submitting through a separate Submit API resource is optional: set
+ * SUBMIT_API_URL and SUBMIT_API_KEY and every transaction is broadcast there
+ * instead of through the provider. Fetching still goes through the provider,
+ * because a Submit API cannot index UTxOs.
  */
 export function loadEnv(
   envFiles = ["../.env", ".env.local", ".env"],
@@ -72,6 +88,8 @@ export function loadEnv(
   const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
   const mnemonicRaw = process.env.MNEMONIC ?? "";
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+  const submitApiUrl = (process.env.SUBMIT_API_URL ?? "").trim();
+  const submitApiKey = (process.env.SUBMIT_API_KEY ?? "").trim();
 
   const missing: string[] = [];
   if (!(network in NETWORK_IDS))
@@ -91,6 +109,10 @@ export function loadEnv(
     };
   }
 
+  // An optional Submit API resource needs its key to be useful.
+  if (submitApiUrl && !submitApiKey)
+    missing.push("SUBMIT_API_KEY (SUBMIT_API_URL is set)");
+
   // A signing wallet is needed in both modes.
   if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
   if (missing.length > 0) return { ok: false, missing };
@@ -101,6 +123,7 @@ export function loadEnv(
       network,
       networkId: NETWORK_IDS[network],
       provider,
+      submitApi: submitApiUrl ? { url: submitApiUrl, apiKey: submitApiKey } : undefined,
       mnemonic: mnemonicRaw.trim().split(/\s+/),
     },
   };
@@ -189,10 +212,13 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
   // 10 s), and a submit clears that cache, so the next build sees the UTxOs
   // the last one spent as gone.
   const provider = createProvider(env.provider);
+  // Submit through the separate Submit API resource when one is configured;
+  // fetching always stays with the provider.
+  const submitter = env.submitApi ? new SubmitApiSubmitter(env.submitApi) : provider;
   const wallet = new MeshWallet({
     networkId: env.networkId,
     fetcher: provider,
-    submitter: provider,
+    submitter,
     key: { type: "mnemonic", words: env.mnemonic },
   });
   await wallet.init();

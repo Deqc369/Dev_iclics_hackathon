@@ -2,6 +2,11 @@
 /target/
 build/
 dist/
+# Devnet log written by `just -f devnet/Justfile dev`.
+devnet/.yaci-devnet.log
+# Aiken's copy of the compiled program; the committable blueprint is
+# blueprint/plutus.json, produced by an on-chain build.
+on-chain/plutus.json
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
 

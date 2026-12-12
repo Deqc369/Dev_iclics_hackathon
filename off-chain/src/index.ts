@@ -9,3 +9,6 @@
 // bundle.
 export * from "./contract.js";
 export * from "./settings.js";
+// Browser-safe: a Demeter Submit API submitter (uses fetch only). Backends wire
+// it up automatically when SUBMIT_API_URL / SUBMIT_API_KEY are set.
+export * from "./submitapi.js";

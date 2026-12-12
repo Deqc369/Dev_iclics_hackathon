@@ -56,5 +56,14 @@ create token lovelace: _install
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
 
+# Live smoke flow: prove the Settings + gift-card round trip on whatever chain
+# loadEnv() resolves — a local devnet (INDEXER_URL) or a public network through
+# Demeter (DEMETER_API_KEY) — with no faucet. Reuses settings.json when it
+# exists, creates a card, pauses, requires redeem to fail, unpauses, requires
+# redeem to succeed. Needs a funded wallet and a live provider key; see
+# .env.example. See scripts/live-smoke.sh.
+smoke: _install
+    sh scripts/live-smoke.sh
+
 clean:
     @rm -rf node_modules dist

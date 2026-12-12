@@ -48,6 +48,30 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Fund an address from the devnet faucet, retrying the transient failures.
+ *
+ * A hot devnet can answer 500 "Topup failed" while its own faucet transaction
+ * is still waiting for a block. Retrying with a growing delay keeps the test
+ * honest (the funds must really arrive) without failing on startup jitter.
+ */
+async function topupWithRetry(
+  provider: YaciProvider,
+  address: string,
+  amount: string,
+  tries = 4,
+): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await provider.addressTopup(address, amount);
+      return;
+    } catch (error) {
+      if (attempt >= tries) throw error;
+      await wait(2000 * attempt);
+    }
+  }
+}
+
 /** Sign a built transaction with its payer and submit it. Returns the tx hash. */
 async function signAndSubmit(built: BuiltTx): Promise<string> {
   await built.sign();
@@ -90,9 +114,9 @@ async function poll<T>(
 
     // Fund from the faucet: a small UTxO usable as collateral + large ones to
     // spend. NOTE: Yaci's topup amount is in ADA, not lovelace.
-    await provider.addressTopup(address, "10"); // collateral
-    await provider.addressTopup(address, "10000");
-    await provider.addressTopup(address, "10000");
+    await topupWithRetry(provider, address, "10"); // collateral
+    await topupWithRetry(provider, address, "10000");
+    await topupWithRetry(provider, address, "10000");
     await poll(
       () => provider.fetchAddressUTxOs(address),
       (utxos) => utxos.length >= 3,

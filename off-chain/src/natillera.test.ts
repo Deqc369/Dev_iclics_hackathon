@@ -23,6 +23,7 @@ import {
   reorderSigners,
   STATE_TOKEN_ACTION_INDEX,
   STATE_TOKEN_NAME_HEX,
+  validateCollect,
   validateContribute,
   validateReorder,
 } from "./natillera.js";
@@ -383,6 +384,56 @@ describe("natillera contribute validation", () => {
   it("adds the signer once and changes nothing else", () => {
     const next = validateContribute(STATE, CAROL);
     expect(next).toEqual({ ...STATE, contributed: [ALICE, BOB, CAROL] });
+  });
+});
+
+describe("natillera collect validation", () => {
+  // The preprod round-2 `Cobrar` datum: one turn already collected, a fully
+  // contributed round, and the pot at `contribution * n + STATE_RENT_BUFFER`.
+  const state: NatilleraState = {
+    organizer: ORGANIZER,
+    members: [ALICE, BOB, CAROL],
+    order: [ALICE, BOB, CAROL],
+    contribution: 10_000_000n,
+    commissionBps: 0n,
+    round: 2n,
+    collected: [ALICE],
+    contributed: [ALICE, BOB, CAROL],
+  };
+
+  it("writes collected newest-first, the order the deployed validator requires", () => {
+    // `collect` compares the whole next datum against the deployed validator's
+    // own `list.push(collected, payee)`. In Aiken's stdlib `push` *prepends*
+    // (`[elem, ..self]`), so the accepted order is newest-first. Appending
+    // happens to match in round 1, where `collected` is empty -- which is why
+    // the preprod round-1 collect passed and the round-2 collect was rejected
+    // by the ledger. The script is already on chain, so this side must match it.
+    const roundOne = validateCollect({ ...state, round: 1n, collected: [] });
+    expect(roundOne.payee).toBe(ALICE);
+    expect(roundOne.next.collected).toEqual([ALICE]);
+    expect(roundOne.next.round).toBe(2n);
+
+    const roundTwo = validateCollect(state);
+    expect(roundTwo.payee).toBe(BOB);
+    expect(roundTwo.payout).toBe(30_000_000n);
+    expect(roundTwo.commission).toBe(0n);
+    expect(roundTwo.pot).toBe(30_000_000n);
+    expect(roundTwo.next.collected).toEqual([BOB, ALICE]);
+    expect(roundTwo.next.round).toBe(3n);
+    expect(roundTwo.next.contributed).toEqual([]);
+    expect(roundTwo.next.members).toEqual(state.members);
+    expect(roundTwo.next.order).toEqual(state.order);
+  });
+
+  it("round-trips a newest-first history through the datum encoding", () => {
+    // The order survives the Plutus encoding, so what the builder writes is
+    // exactly what the validator compares.
+    const next = validateCollect(state).next;
+    expect(natilleraFromPlutusData(natilleraToPlutusData(next))).toEqual(next);
+    expect(natilleraFromPlutusData(natilleraToPlutusData(next)).collected).toEqual([
+      BOB,
+      ALICE,
+    ]);
   });
 });
 

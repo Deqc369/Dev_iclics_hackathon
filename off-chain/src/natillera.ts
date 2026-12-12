@@ -109,7 +109,16 @@ export type NatilleraState = {
   commissionBps: bigint;
   /** 1..length(members) while open, length(members) + 1 once finished. */
   round: bigint;
-  /** Who already took the pot. */
+  /**
+   * Who already took the pot, as the deployed validator writes it.
+   *
+   * The order is **newest first**. `collect` compares the whole next datum
+   * against the validator's own `list.push(collected, payee)`, and in Aiken's
+   * stdlib `push` prepends (`[elem, ..self]`), so newest-first is the accepted
+   * order. It is part of the on-chain ABI: changing it changes the script hash
+   * and therefore the state address, stranding every running natillera. Read it
+   * as a set; see `validateReorder` and `spec/natillera.md`.
+   */
   collected: string[];
   /** Who paid in the current round. */
   contributed: string[];
@@ -260,6 +269,21 @@ function jsonData(data: PlutusConstr): { type: "JSON"; content: object } {
 //   payout     = contribution * member_count - commission
 // Integer division truncates toward zero, which is what Aiken's `/` does and
 // what `bigint` division does.
+
+
+/**
+ * Lovelace parked in the state UTxO on top of the minimum coin, returned to the
+ * organizer at `Cerrar`.
+ *
+ * Why it has to exist: `Cobrar` must leave the exact change, `pot - payout -
+ * fee`, at the script. Every collect also grows the datum by one key hash, so
+ * the minimum coin that output needs goes up by roughly 140 000 lovelace each
+ * round. With a minimal state UTxO the change falls below the new minimum and
+ * the ledger rejects the collect with `less than the N it needs` — found on
+ * preprod, not by any test. A buffer above the largest round's minimum keeps
+ * every round payable, and `Cerrar` gives the remainder back.
+ */
+export const STATE_RENT_BUFFER = 5_000_000n;
 
 /** I8: the organizer's fee for one round, in lovelace (truncating division). */
 export function commissionOf(
@@ -451,7 +475,13 @@ export function validateCollect(state: NatilleraState): {
     next: {
       ...state,
       round: state.round + 1n,
-      collected: [...state.collected, payee],
+      // Newest first: the deployed validator builds its expected datum with
+      // `list.push(collected, payee)`, which prepends in Aiken's stdlib. Both
+      // orders agree while `collected` is empty, which is why round 1 was
+      // accepted on preprod and round 2 was rejected by the ledger; the script
+      // is already on chain, so the builder must match it and not the other way
+      // round.
+      collected: [payee, ...state.collected],
       contributed: [],
     },
   };
@@ -780,9 +810,10 @@ export class NatilleraContract {
           assets: { [STATE_TOKEN_NAME_HEX]: 1n },
           label: "state-token",
         }),
-        // The pot starts empty; the builder gives the output the minimum coin
-        // it needs to carry the token and its inline datum.
-        this.stateOutput(state),
+        // The pot starts empty, and the output carries the minimum coin plus a
+        // rent buffer: without it the first collect cannot leave a valid state
+        // UTxO once the datum grows (see STATE_RENT_BUFFER).
+        this.stateOutput(state, STATE_RENT_BUFFER),
       ],
       { payer: this.wallet },
     );

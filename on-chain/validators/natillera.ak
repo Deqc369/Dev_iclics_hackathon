@@ -461,6 +461,105 @@ test collect_pays_the_turn_and_advances_the_round() {
     && run(current, Cobrar, tx)
 }
 
+// --- The `collected` order is part of the deployed ABI ------------------------
+// `collect` compares the whole next datum, so the order inside `collected` is a
+// rule, not a detail: the deployed validator builds its expected datum with
+// `list.push`, and in this stdlib `push(self, elem)` prepends -- its body is
+// `[elem, ..self]`. `collected` is therefore written newest-first.
+//
+// That trap is invisible while the list is empty, and it cost a live preprod
+// `Cobrar`: round 1 (with `collected = []`) was accepted, round 2 (with one
+// entry) was rejected by the ledger, because the off-chain builder appended
+// chronologically. These tests pin the order in both directions so the rule
+// cannot be "fixed" silently: changing it changes the script hash, which
+// changes the state address, which strands any natillera already running.
+
+test collect_round_two_pays_the_next_turn_and_advances_the_round() {
+  // The live round-2 datum from preprod: one entry in `collected`, a fully
+  // contributed round, the pot at `contribution * n + rent buffer`, and a
+  // payout of `contribution * n`.
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 2,
+      collected: [alice],
+      contributed: [alice, bob, carol],
+    }
+  let next =
+    Natillera {
+      ..current,
+      round: 3,
+      collected: [bob, alice],
+      contributed: [],
+    }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 35_000_000)],
+      [pubkey_output(bob, 30_000_000), state_output_with(next, 5_000_000)],
+      [bob],
+    )
+  // bob is the second turn, the payout is the whole round pot, and the rent
+  // buffer is the only value left at the script.
+  pays_exactly(tx.outputs, bob, 30_000_000)
+    && lovelace_of(state_output_with(next, 5_000_000).value) == 5_000_000
+    && run(current, Cobrar, tx)
+}
+
+test collect_round_three_keeps_collected_newest_first() {
+  // After two collects the history is `[bob, alice]` (newest first); the third
+  // round puts carol in front of it.
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 3,
+      collected: [bob, alice],
+      contributed: [alice, bob, carol],
+    }
+  let next =
+    Natillera {
+      ..current,
+      round: 4,
+      collected: [carol, bob, alice],
+      contributed: [],
+    }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 35_000_000)],
+      [pubkey_output(carol, 30_000_000), state_output_with(next, 5_000_000)],
+      [carol],
+    )
+  run(current, Cobrar, tx)
+}
+
+test collect_requires_collected_newest_first_fail() fail {
+  // The exact shape the off-chain builder emitted on preprod: round 2, paid
+  // correctly, but `collected` appended chronologically (`[alice, bob]`). The
+  // deployed validator rejects it -- that was the reported ledger failure. The
+  // builder, not the validator, has to change: the script hash is already on
+  // chain.
+  let current =
+    Natillera {
+      ..base_datum(),
+      round: 2,
+      collected: [alice],
+      contributed: [alice, bob, carol],
+    }
+  let next =
+    Natillera {
+      ..current,
+      round: 3,
+      collected: [alice, bob],
+      contributed: [],
+    }
+  let tx =
+    mock_tx(
+      [state_input_with(current, 35_000_000)],
+      [pubkey_output(bob, 30_000_000), state_output_with(next, 5_000_000)],
+      [bob],
+    )
+  run(current, Cobrar, tx)
+}
+
 test reorder_with_a_member_majority_accepts() {
   let current = base_datum()
   let new_order = [bob, alice, carol]

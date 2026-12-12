@@ -80,8 +80,8 @@ Natillera {
   contribution: Int,                         -- lovelace per member per round
   commission_bps: Int,                       -- 0..1000 (0% by default)
   round:        Int,                         -- 1..length(members)+1, and always length(collected) + 1
-  collected:    List<VerificationKeyHash>,   -- who already took the pot
-  contributed:  List<VerificationKeyHash>,   -- who paid in the current round
+  collected:    List<VerificationKeyHash>,   -- who already took the pot, newest first (part of the ABI)
+  contributed:  List<VerificationKeyHash>,   -- who paid in the current round (cleared each round)
 }
 ```
 
@@ -127,6 +127,17 @@ is exactly `contribution * length(members) * commission_bps / 10000` and is paid
 only to the organizer; the new datum has `round = round + 1`, an empty
 `contributed`, and `collected` grown by exactly the payee.
 
+**`collected` is ordered newest first**, and that order is part of the contract,
+not an implementation detail. `collect` compares the whole next datum against the
+one it derives with Aiken's `list.push`, and `list.push` *prepends*
+(`[elem, ..self]`). A prepend and an append agree only while the list is empty,
+so a builder that appends chronologically is accepted in round 1 and rejected in
+round 2 — the preprod `Cobrar` failure, fixed in the off-chain builder. The order
+cannot be changed on the validator side for a running natillera: the compiled
+script is the payment credential of the state address, so a different datum rule
+means a different script hash, a different state address, and an unreachable
+state UTxO.
+
 ### Reorder (`Reordenar`)
 
 | | |
@@ -171,7 +182,8 @@ beside the validator in `giftcard.ak`; there is no separate test module.
   member is not in `collected`. Nobody else can receive it, including the
   organizer.
 - **I7 — Everyone collects exactly once.** `collected` grows by exactly the payee
-  per round, so after `n` rounds it equals `members`. The datum's own arithmetic
+  per round, so after `n` rounds it holds `members` (newest first), and the
+  datum's own arithmetic
   must agree: `round = length(collected) + 1` on every spend, so `round` and
   `collected` can never tell different stories about who was already paid.
 - **I8 — The pot is conserved.** Value in equals value out: every lovelace that

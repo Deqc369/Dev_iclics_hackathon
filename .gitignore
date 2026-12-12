@@ -14,9 +14,14 @@ on-chain/plutus.json
 node_modules/
 
 # Environment
+# The root .env is the project's single configuration file and holds the wallet
+# mnemonic and the API keys, so it is never committed. Its template is the
+# dotenv block in README.md ("Environment variables") — copy that into .env.
+/.env
+# Legacy copies of the old split layout (off-chain secrets used to live here).
+# Nothing reads these any more; they stay ignored so a stale copy carrying a
+# mnemonic can never be committed by accident.
 .env.local
-# The off-chain secrets file (MNEMONIC). The root .env is the shared
-# connection seam and is committed.
 off-chain/.env
 
 # IDE

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BrowserWallet,
   toUtxo,
-  type BuiltTx,
   type TxWallet,
   type UtxoInput,
 } from "@meshsdk/core";
@@ -27,10 +26,26 @@ import {
 } from "./config";
 import { createDemoWallet, demoSignerRefusal } from "./demoWallet";
 import { errorMessage, parseSeedText, shortKey } from "./format";
-import { loadMembers, type Member } from "./members";
-import { loadReglamento, type Reglamento } from "./reglamento";
+import { appendAudit, loadAudit, serializeAudit, type AuditAction, type AuditEntry } from "./audit";
+import { LANGS, type Lang } from "./i18n";
+import { useLang, useSetLang, useT } from "./i18nReact";
+import { loadMembers, saveMembers, type Member } from "./members";
+import {
+  loadReglamento,
+  saveReglamento,
+  type Reglamento,
+} from "./reglamento";
 import { initialSeedText, saveSeed } from "./seed";
-import { ActionsPanel } from "./components/ActionsPanel";
+import { parseShare, SHARE_PREFIX, type ShareLoad } from "./share";
+import {
+  applyTheme,
+  loadThemePref,
+  saveThemePref,
+  THEME_PREFS,
+  type ThemePref,
+} from "./theme";
+import { ActionsPanel, type RunAction } from "./components/ActionsPanel";
+import { AuditPanel } from "./components/AuditPanel";
 import { ChainBookPanel } from "./components/ChainBookPanel";
 import { CreatePanel } from "./components/CreatePanel";
 import { ReglamentoPanel, ReglamentoSummary } from "./components/ReglamentoPanel";
@@ -44,7 +59,40 @@ type WalletKind = "cip30" | "demo";
 /** What went wrong reading the natillera, before the chain was asked. */
 type LoadProblem = { readonly kind: "seed" | "missing" | "closed" | "failed"; readonly message: string };
 
+/** A share link found in the URL fragment, or the sentence that says it is bad. */
+type SharedLoad =
+  | { readonly kind: "ok"; readonly load: ShareLoad }
+  | { readonly kind: "failed"; readonly message: string };
+
 export function App() {
+  const t = useT();
+  const lang = useLang();
+  const setLang = useSetLang();
+
+  // --- Theme: three choices, the painted theme resolved against the OS ------
+  const [themePref, setThemePref] = useState<ThemePref>(() => loadThemePref());
+  useEffect(() => {
+    applyTheme(themePref, document.documentElement);
+  }, [themePref]);
+  useEffect(() => {
+    document.title = t("app.documentTitle");
+  }, [t]);
+  useEffect(() => {
+    if (themePref !== "system") return;
+    const match = (globalThis as { matchMedia?: (query: string) => MediaQueryList }).matchMedia;
+    if (typeof match !== "function") return;
+    const query = match("(prefers-color-scheme: dark)");
+    const onChange = (): void => {
+      applyTheme("system", document.documentElement, query.matches);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [themePref]);
+  const chooseTheme = (next: ThemePref): void => {
+    saveThemePref(next);
+    setThemePref(next);
+  };
+
   const [wallets, setWallets] = useState<InstalledWallet[]>([]);
   const [selectedWallet, setSelectedWallet] = useState("");
   const [wallet, setWallet] = useState<TxWallet | null>(null);
@@ -68,7 +116,7 @@ export function App() {
   // The rulebook lives in this browser, one document per natillera. It is read
   // once, keyed by the seed the page opens with; the panel persists later edits
   // under the seed currently in the field (the single key when there is none).
-  const [rulebook, setRulebook] = useState(() => loadReglamento(seedText));
+  const [rulebook, setRulebook] = useState(() => loadReglamento(seedText, undefined, lang));
   const [rulebookOpen, setRulebookOpen] = useState(false);
   // "Recuperamos lo que llevaba escrito": true only until the first edit of this
   // visit, so the line describes something that just happened, not ancient history.
@@ -77,15 +125,37 @@ export function App() {
 
   // The roster as the create form sees it. The rulebook panel owns the capture
   // and reports every accepted change here, so the readiness line is live.
-  const [roster, setRoster] = useState<Member[]>(() => loadMembers(seedText));
+  const [roster, setRoster] = useState<Member[]>(() => loadMembers(seedText, undefined, lang));
+
+  // The append-only local log: who did what, when and why.
+  const [audit, setAudit] = useState<AuditEntry[]>(() => loadAudit());
+  const record = useCallback(
+    (action: AuditAction, detail: string, reason = ""): void => {
+      setAudit(appendAudit({ actor: keyHash ?? "", action, detail, reason }));
+    },
+    [keyHash],
+  );
+
+  // A share link in the URL fragment is offered, not applied behind the user's
+  // back: the page already opened with its own stored documents.
+  const [shared, setShared] = useState<SharedLoad | null>(() => {
+    if (typeof window === "undefined") return null;
+    const hash = window.location.hash;
+    if (!hash.startsWith(SHARE_PREFIX)) return null;
+    try {
+      return { kind: "ok", load: parseShare(hash, lang) };
+    } catch (shareError) {
+      return { kind: "failed", message: errorMessage(shareError) };
+    }
+  });
 
   const updateReglamento = (next: Reglamento): void => {
     setRecovered(false);
     setRulebook((current) => ({ ...current, reglamento: next }));
   };
 
-  const configurationErrors = configErrors();
-  const demoRefusal = demoSignerRefusal(NETWORK);
+  const configurationErrors = configErrors(lang);
+  const demoRefusal = demoSignerRefusal(NETWORK, lang);
   const demoAvailable = wallets.length === 0 && DEMO_MNEMONIC !== "";
 
   useEffect(() => {
@@ -99,7 +169,7 @@ export function App() {
       setLoading(true);
       setLoadProblem(null);
       try {
-        const outcome = await readNatilleraOutcome(seed, activeWallet ?? undefined);
+        const outcome = await readNatilleraOutcome(seed, activeWallet ?? undefined, lang);
         if (outcome.kind === "loaded") {
           setLoaded(outcome.loaded);
           return outcome;
@@ -111,20 +181,30 @@ export function App() {
         setLoading(false);
       }
     },
-    [],
+    [lang],
   );
 
-  const reload = useCallback(async () => {
-    let seed: SeedRef;
-    try {
-      seed = parseSeedText(seedText);
-    } catch (seedError) {
-      setLoaded(null);
-      setLoadProblem({ kind: "seed", message: errorMessage(seedError) });
-      return;
-    }
-    await readWith(seed, wallet);
-  }, [seedText, wallet, readWith]);
+  const reload = useCallback(
+    async (recordLoad = true) => {
+      let seed: SeedRef;
+      try {
+        seed = parseSeedText(seedText, lang);
+      } catch (seedError) {
+        setLoaded(null);
+        setLoadProblem({ kind: "seed", message: errorMessage(seedError) });
+        return;
+      }
+      const outcome = await readWith(seed, wallet);
+      if (recordLoad) {
+        record(
+          "seedLoad",
+          t("audit.detail.loaded", { seed: seedText.trim() }),
+          outcome.kind === "loaded" ? "" : outcome.message,
+        );
+      }
+    },
+    [seedText, wallet, readWith, record, t, lang],
+  );
 
   // Load once on start when the field opened with a seed (a created natillera,
   // or the configured one), so the page is useful without a click.
@@ -135,18 +215,18 @@ export function App() {
     void (async () => {
       let seed: SeedRef;
       try {
-        seed = parseSeedText(openingSeed);
+        seed = parseSeedText(openingSeed, lang);
       } catch (seedError) {
         setLoadProblem({ kind: "seed", message: errorMessage(seedError) });
         return;
       }
       await readWith(seed, null);
     })();
-  }, [readWith]);
+  }, [readWith, lang]);
 
   const connect = async (): Promise<void> => {
     if (selectedWallet === "") {
-      setWalletError("Pick an installed wallet first.");
+      setWalletError(t("wallet.pickFirst"));
       return;
     }
     setConnecting(true);
@@ -154,7 +234,7 @@ export function App() {
     try {
       const enabled = await BrowserWallet.enable(selectedWallet);
       const [hash, networkId] = await Promise.all([
-        walletKeyHash(enabled),
+        walletKeyHash(enabled, lang),
         enabled.getNetworkId(),
       ]);
       setWallet(enabled);
@@ -177,12 +257,15 @@ export function App() {
     setConnecting(true);
     setWalletError(null);
     try {
-      const demo = await createDemoWallet({
-        mnemonic: DEMO_MNEMONIC,
-        network: NETWORK,
-        provider: chainProvider(),
-      });
-      const hash = await walletKeyHash(demo);
+      const demo = await createDemoWallet(
+        {
+          mnemonic: DEMO_MNEMONIC,
+          network: NETWORK,
+          provider: chainProvider(lang),
+        },
+        lang,
+      );
+      const hash = await walletKeyHash(demo, lang);
       setWallet(demo);
       setWalletKind("demo");
       setKeyHash(hash);
@@ -206,8 +289,8 @@ export function App() {
    * contract so it always addresses the natillera currently in the seed field.
    */
   const contractNow = (): NatilleraContract => {
-    if (wallet === null) throw new Error("Connect a wallet first.");
-    return natilleraFor(parseSeedText(seedText), wallet);
+    if (wallet === null) throw new Error(t("wallet.connectFirst"));
+    return natilleraFor(parseSeedText(seedText, lang), wallet);
   };
 
   /**
@@ -215,7 +298,7 @@ export function App() {
    * actions; a create decides differently (it must also read the natillera back
    * at the seed that was used), so it goes through `createNatillera` instead.
    */
-  const run = async (label: string, build: () => Promise<BuiltTx>): Promise<void> => {
+  const run: RunAction = async (label, build, action) => {
     setBusy(label);
     setError(null);
     setNotice(null);
@@ -225,16 +308,34 @@ export function App() {
       if (built.signedTx === undefined) {
         const missing = built.missing.map((needed) => shortKey(needed.keyHash)).join(", ");
         setNotice(
-          `${label}: the transaction is built but still needs a signature from ` +
-            `${missing === "" ? "another key" : missing}. It was NOT submitted.`,
+          t("actions.needsSignature", {
+            label,
+            missing: missing === "" ? t("actions.needsSignature.anotherKey") : missing,
+          }),
         );
         return;
       }
       await built.submit();
-      setNotice(`${label} submitted: ${built.txHash}`);
-      await reload();
+      setNotice(t("actions.submitted", { label, hash: built.txHash }));
+      record(
+        action,
+        t("audit.detail.action", {
+          round: loaded === null ? "—" : loaded.state.round.toString(),
+          seed: seedText.trim(),
+        }),
+        built.txHash,
+      );
+      await reload(false);
     } catch (actionError) {
-      setError(`${label} failed: ${errorMessage(actionError)}`);
+      setError(t("actions.failed", { label, error: errorMessage(actionError) }));
+      record(
+        action,
+        t("audit.detail.action", {
+          round: loaded === null ? "—" : loaded.state.round.toString(),
+          seed: seedText.trim(),
+        }),
+        errorMessage(actionError),
+      );
     } finally {
       setBusy(null);
     }
@@ -254,65 +355,150 @@ export function App() {
    * was, so the page keeps addressing a natillera that exists.
    */
   const create = async (params: CreateNatilleraParams): Promise<void> => {
-    setBusy("Create");
+    setBusy(t("actions.label.create"));
     setError(null);
     setNotice(null);
     try {
-      const notice = await createNatillera({
-        seedText,
-        keyHash,
-        seedIsInWallet: async (seed) => {
-          if (wallet === null) return false;
-          // The wallet's own view of what it can spend; Mesh's `toUtxo` reads
-          // the forms a wallet may answer with (a Mesh `UTxO`, a `Utxo`, or the
-          // CBOR of one), so the comparison is on normalized fields.
-          const read = (wallet as { getUtxos?: () => Promise<unknown> }).getUtxos;
-          if (typeof read !== "function") return false;
-          const utxos = await read.call(wallet);
-          if (!Array.isArray(utxos)) return false;
-          return utxos.some((given) => {
-            try {
-              const utxo = toUtxo(given as UtxoInput);
-              return utxo.txHash === seed.txHash && utxo.outputIndex === seed.outputIndex;
-            } catch {
-              return false;
-            }
-          });
+      const created = await createNatillera(
+        {
+          seedText,
+          keyHash,
+          seedIsInWallet: async (seed) => {
+            if (wallet === null) return false;
+            // The wallet's own view of what it can spend; Mesh's `toUtxo` reads
+            // the forms a wallet may answer with (a Mesh `UTxO`, a `Utxo`, or the
+            // CBOR of one), so the comparison is on normalized fields.
+            const read = (wallet as { getUtxos?: () => Promise<unknown> }).getUtxos;
+            if (typeof read !== "function") return false;
+            const utxos = await read.call(wallet);
+            if (!Array.isArray(utxos)) return false;
+            return utxos.some((given) => {
+              try {
+                const utxo = toUtxo(given as UtxoInput);
+                return utxo.txHash === seed.txHash && utxo.outputIndex === seed.outputIndex;
+              } catch {
+                return false;
+              }
+            });
+          },
+          build: (seed) => natilleraFor(seed, wallet ?? undefined).create(params),
+          readBack: (seed) => readWith(seed, wallet),
+          rememberSeed: (usedSeed) => saveSeed(NETWORK, usedSeed),
         },
-        build: (seed) => natilleraFor(seed, wallet ?? undefined).create(params),
-        readBack: (seed) => readWith(seed, wallet),
-        rememberSeed: (usedSeed) => saveSeed(NETWORK, usedSeed),
-      });
-      setNotice(notice);
+        lang,
+      );
+      setNotice(created);
+      record("create", created);
     } catch (createError) {
-      setError(`No pudimos crear la natillera: ${errorMessage(createError)}`);
+      setError(t("create.failed", { error: errorMessage(createError) }));
+      record("create", t("create.heading"), errorMessage(createError));
     } finally {
       setBusy(null);
     }
   };
 
+  /** Apply the shared documents the URL fragment carried. */
+  const applyShared = (): void => {
+    if (shared === null || shared.kind !== "ok") return;
+    const load = shared.load;
+    setRecovered(false);
+    setRulebook({ reglamento: load.reglamento, problem: null, restored: false });
+    setRoster(load.members);
+    try {
+      saveReglamento(seedText, load.reglamento);
+      saveMembers(seedText, load.members);
+    } catch {
+      // A browser without storage keeps them for this visit; the page says so.
+    }
+    record(
+      "share",
+      t("audit.detail.share", {
+        members: load.members.length,
+        rejected: load.rejectedFields.length + load.rejectedRows.length,
+      }),
+    );
+    setShared(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  };
+
+  const dismissShared = (): void => {
+    setShared(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  };
+
+  const exportAudit = (): void => {
+    const blob = new Blob([serializeAudit(audit)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "registro-acciones.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const seedParses = (() => {
     try {
-      parseSeedText(seedText);
+      parseSeedText(seedText, lang);
       return true;
     } catch {
       return false;
     }
   })();
 
+  const themeKey = (pref: ThemePref) =>
+    pref === "system" ? t("theme.system") : pref === "light" ? t("theme.light") : t("theme.dark");
+
   return (
     <div className="app">
       <header className="masthead">
         <div>
-          <h1>Natillera</h1>
-          <p className="muted">
-            A rotating savings club on Cardano. The money never sits with a person: it sits
-            at the validator until a round is complete and it is that member&apos;s turn.
-          </p>
+          <h1>{t("app.title")}</h1>
+          <p className="muted">{t("app.tagline")}</p>
         </div>
-        <span className="badge" title="VITE_CARDANO_NETWORK">
-          {NETWORK}
-        </span>
+        <div className="masthead-side">
+          <span className="badge" title={t("app.networkBadgeTitle")}>
+            {NETWORK}
+          </span>
+          <div className="controls" aria-label={t("app.controls.label")}>
+            <label className="control">
+              <span>{t("app.controls.language")}</span>
+              <select
+                value={lang}
+                aria-label={t("app.controls.language")}
+                onChange={(event) => setLang(event.target.value === "en" ? "en" : "es")}
+              >
+                {LANGS.map((option: Lang) => (
+                  <option key={option} value={option}>
+                    {option === "es" ? t("lang.es") : t("lang.en")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="control">
+              <span>{t("app.controls.theme")}</span>
+              <select
+                value={themePref}
+                aria-label={t("app.controls.theme")}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  chooseTheme(
+                    next === "light" || next === "dark" || next === "system" ? next : "system",
+                  );
+                }}
+              >
+                {THEME_PREFS.map((pref) => (
+                  <option key={pref} value={pref}>
+                    {themeKey(pref)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
       </header>
 
       {configurationErrors.length > 0 ? (
@@ -323,28 +509,57 @@ export function App() {
         </div>
       ) : null}
 
+      {shared === null ? null : (
+        <div className={shared.kind === "ok" ? "banner ok" : "banner danger"} role="status">
+          {shared.kind === "ok" ? (
+            <>
+              <p>{t("share.hashBanner")}</p>
+              <p className="muted small">
+                {t("share.loaded", { members: shared.load.members.length })}
+                {shared.load.rejectedFields.length + shared.load.rejectedRows.length === 0
+                  ? ""
+                  : t("share.rejected", {
+                      count:
+                        shared.load.rejectedFields.length + shared.load.rejectedRows.length,
+                    })}
+              </p>
+              <div className="row">
+                <button type="button" onClick={applyShared}>
+                  {t("share.hashApply")}
+                </button>
+                <button type="button" className="ghost" onClick={dismissShared}>
+                  {t("share.hashDismiss")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>{shared.message}</p>
+              <button type="button" className="ghost" onClick={dismissShared}>
+                {t("share.hashDismiss")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <section className="card" aria-labelledby="wallet-heading">
         <header className="card-head">
-          <h2 id="wallet-heading">Wallet</h2>
-          <p className="muted">
-            A CIP-30 wallet in this browser (Eternl, Lace, Nami). Testnet wallets only:
-            the app builds for network id 0 on {NETWORK}.
-          </p>
+          <h2 id="wallet-heading">{t("wallet.heading")}</h2>
+          <p className="muted">{t("wallet.blurb", { network: NETWORK })}</p>
         </header>
 
         {wallet === null ? (
           <>
             <div className="row">
               {wallets.length === 0 ? (
-                <p className="reason">
-                  No CIP-30 wallet found. Install Eternl, Lace or Nami, then reload this page.
-                </p>
+                <p className="reason">{t("wallet.noneFound")}</p>
               ) : (
                 <>
                   <select
                     value={selectedWallet}
                     onChange={(event) => setSelectedWallet(event.target.value)}
-                    aria-label="Installed wallet"
+                    aria-label={t("wallet.selectLabel")}
                   >
                     {wallets.map((installed) => (
                       <option key={installed.id} value={installed.id}>
@@ -353,7 +568,7 @@ export function App() {
                     ))}
                   </select>
                   <button type="button" onClick={() => void connect()} disabled={connecting}>
-                    {connecting ? "Connecting…" : "Connect wallet"}
+                    {connecting ? t("wallet.connecting") : t("wallet.connect")}
                   </button>
                 </>
               )}
@@ -361,12 +576,7 @@ export function App() {
 
             {demoAvailable ? (
               <div className="banner warn" role="status">
-                <p>
-                  La firma de demostración firma con una llave guardada en la configuración
-                  de esta página, así que cualquiera que lea esta página puede usarla. Sirve
-                  solo para una demostración en testnet: un despliegue real debe usar una
-                  billetera CIP-30.
-                </p>
+                <p>{t("wallet.demoWarning")}</p>
                 {demoRefusal === null ? (
                   <button
                     type="button"
@@ -374,7 +584,7 @@ export function App() {
                     onClick={() => void connectDemo()}
                     disabled={connecting}
                   >
-                    {connecting ? "Conectando…" : "Usar la firma de demostración"}
+                    {connecting ? t("wallet.demoConnecting") : t("wallet.demoUse")}
                   </button>
                 ) : (
                   <p className="reason">{demoRefusal}</p>
@@ -385,51 +595,44 @@ export function App() {
         ) : (
           <div className="row">
             <p>
-              Connected: <code>{shortKey(keyHash ?? "", 10, 8)}</code>{" "}
+              {t("wallet.connected")} <code>{shortKey(keyHash ?? "", 10, 8)}</code>{" "}
               <span className="muted">
-                (network id {walletNetworkId ?? 0}
-                {walletKind === "demo" ? " · firma de demostración" : ""})
+                {t("wallet.networkId", {
+                  id: walletNetworkId ?? 0,
+                  demo: walletKind === "demo" ? t("wallet.demoTag") : "",
+                })}
               </span>
             </p>
             <button type="button" className="ghost" onClick={disconnect}>
-              Disconnect
+              {t("wallet.disconnect")}
             </button>
           </div>
         )}
 
         {walletNetworkId === 1 ? (
-          <p className="reason">
-            This wallet is on mainnet (network id 1) but the app builds for {NETWORK}. Switch
-            the wallet to a testnet, or change VITE_CARDANO_NETWORK in the root .env.
-          </p>
+          <p className="reason">{t("wallet.mainnetWarning", { network: NETWORK })}</p>
         ) : null}
         {walletError === null ? null : <p className="reason">{walletError}</p>}
       </section>
 
       <section className="card" aria-labelledby="seed-heading">
         <header className="card-head">
-          <h2 id="seed-heading">Natillera</h2>
-          <p className="muted">
-            A natillera is identified by the seed UTxO its state-token policy was
-            parameterised with. Paste it as <code>txHash#index</code>.
-          </p>
-          <p className="muted small">
-            El seed de una natillera creada en este navegador queda guardado aquí, por red;
-            VITE_NATILLERA_SEED es el respaldo cuando no hay ninguno guardado.
-          </p>
+          <h2 id="seed-heading">{t("seed.heading")}</h2>
+          <p className="muted">{t("seed.blurb")}</p>
+          <p className="muted small">{t("seed.storageNote")}</p>
         </header>
         <div className="row">
           <label className="field grow">
-            <span>Seed UTxO</span>
+            <span>{t("seed.label")}</span>
             <input
               value={seedText}
               spellCheck={false}
-              placeholder="64-hex transaction hash#output index"
+              placeholder={t("seed.placeholder")}
               onChange={(event) => setSeedText(event.target.value)}
             />
           </label>
           <button type="button" onClick={() => void reload()} disabled={loading || !seedParses}>
-            {loading ? "Reading…" : "Load state"}
+            {loading ? t("seed.reading") : t("seed.load")}
           </button>
         </div>
         {loadProblem === null ? null : (
@@ -447,7 +650,7 @@ export function App() {
 
       {recovered ? (
         <p className="muted small" role="status">
-          Recuperamos lo que llevaba escrito en este navegador.
+          {t("seed.recovered")}
         </p>
       ) : null}
 
@@ -462,6 +665,7 @@ export function App() {
           onChange={updateReglamento}
           onMembersChange={setRoster}
           onClose={() => setRulebookOpen(false)}
+          onSaved={(saved) => record("rulebookSave", t("audit.detail.save", { count: saved.length }))}
         />
       ) : null}
 
@@ -479,9 +683,7 @@ export function App() {
       {loaded === null ? (
         <section className="card">
           <p className="muted">
-            {loading
-              ? "Reading the state UTxO…"
-              : "No natillera loaded. Paste its seed UTxO above and press “Load state”."}
+            {loading ? t("seed.readingState") : t("seed.noneLoaded")}
           </p>
         </section>
       ) : (
@@ -507,10 +709,9 @@ export function App() {
         onCreate={create}
       />
 
-      <footer className="footer muted small">
-        Reads and submissions go through the configured Blockfrost-compatible provider.
-        Contract logic is the off-chain library&apos;s — this page only renders it.
-      </footer>
+      <AuditPanel entries={audit} onExport={exportAudit} />
+
+      <footer className="footer muted small">{t("app.footer")}</footer>
     </div>
   );
 }

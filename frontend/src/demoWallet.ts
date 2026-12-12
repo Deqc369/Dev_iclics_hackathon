@@ -18,6 +18,7 @@
 import type { BlockfrostProvider, MeshFormatWallet } from "@meshsdk/core";
 
 import type { NetworkName } from "./config";
+import { translate, type Lang } from "./i18n";
 
 /** What the demo signer needs: the words, the network, and the chain provider. */
 export type DemoWalletInput = {
@@ -27,13 +28,9 @@ export type DemoWalletInput = {
 };
 
 /** The sentence the demo signer refuses mainnet with, or `null` elsewhere. */
-export function demoSignerRefusal(network: NetworkName): string | null {
+export function demoSignerRefusal(network: NetworkName, lang: Lang = "es"): string | null {
   if (network !== "mainnet") return null;
-  return (
-    "La firma de demostración se niega a trabajar en mainnet: la llave está guardada en " +
-    "la configuración de esta página, así que cualquiera que la lea puede gastar, y un " +
-    "error aquí cuesta dinero real. Use una billetera CIP-30 en mainnet."
-  );
+  return translate(lang, "demo.refusalMainnet");
 }
 
 /** Mesh's network id for a network name (0 testnet, 1 mainnet). */
@@ -46,16 +43,16 @@ export function demoNetworkId(network: NetworkName): 0 | 1 {
  * provider, so the refusal is neither bypassable by configuration nor hidden
  * behind a network call.
  */
-export async function createDemoWallet(input: DemoWalletInput): Promise<MeshFormatWallet> {
-  const refusal = demoSignerRefusal(input.network);
+export async function createDemoWallet(
+  input: DemoWalletInput,
+  lang: Lang = "es",
+): Promise<MeshFormatWallet> {
+  const refusal = demoSignerRefusal(input.network, lang);
   if (refusal !== null) throw new Error(refusal);
 
   const words = input.mnemonic.trim().split(/\s+/).filter((word) => word !== "");
   if (words.length === 0) {
-    throw new Error(
-      "La firma de demostración necesita las palabras de VITE_DEMO_MNEMONIC en la " +
-        "configuración; no hay ninguna.",
-    );
+    throw new Error(translate(lang, "demo.noMnemonic"));
   }
 
   const { MeshWallet } = await import("@meshsdk/core");

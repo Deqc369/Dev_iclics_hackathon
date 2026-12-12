@@ -5,6 +5,8 @@
 // `<repo>/.env` reach this module. No key is ever hardcoded here — when none is
 // configured the app renders a readable message instead of a blank screen.
 
+import { translate, type Lang } from "./i18n";
+
 /** Networks the builder accepts by name (Mesh's `NetworkInput`). */
 export type NetworkName = "preview" | "preprod" | "mainnet";
 
@@ -32,6 +34,14 @@ export const NETWORK: NetworkName = networkValid
 
 /** The Blockfrost-compatible base URL, when it was given explicitly. */
 export const PROVIDER_URL = trimmed(raw.VITE_PROVIDER_URL);
+
+/**
+ * A read proxy that signs the provider call on the server and takes no key from
+ * the browser (the A4 shape). When it is set, the page never sees a key and
+ * `VITE_PROVIDER_KEY` is not sent. A URL wins over a proxy, which wins over a
+ * Demeter key, so the three shapes are unambiguous.
+ */
+export const PROVIDER_PROXY = trimmed(raw.VITE_PROVIDER_PROXY);
 
 /** A Demeter resource key, expanded into its Blockfrost-compatible base URL. */
 export const DEMETER_API_KEY = trimmed(raw.VITE_DEMETER_API_KEY);
@@ -61,20 +71,19 @@ const DEMETER_API_VERSION = "v0";
  * Problems with the configuration, as sentences a person can act on. Shown in
  * the UI banner; never silence.
  */
-export function configErrors(): string[] {
+export function configErrors(lang: Lang = "es"): string[] {
   const errors: string[] = [];
   if (!networkValid && networkInput !== "") {
     errors.push(
-      `VITE_CARDANO_NETWORK="${networkInput}" is not a known network. ` +
-        `Use one of ${NETWORK_NAMES.join(", ")}; building for "${NETWORK}" until then.`,
+      translate(lang, "config.badNetwork", {
+        found: networkInput,
+        names: NETWORK_NAMES.join(", "),
+        network: NETWORK,
+      }),
     );
   }
-  if (PROVIDER_URL === "" && DEMETER_API_KEY === "") {
-    errors.push(
-      "No read provider configured: reads will fail until the root .env sets " +
-        "VITE_PROVIDER_URL (a Blockfrost-compatible base URL) or " +
-        "VITE_DEMETER_API_KEY (a Demeter resource key). Restart `just frontend` after editing .env.",
-    );
+  if (PROVIDER_URL === "" && PROVIDER_PROXY === "" && DEMETER_API_KEY === "") {
+    errors.push(translate(lang, "config.noProvider"));
   }
   return errors;
 }
@@ -84,13 +93,22 @@ export function configErrors(): string[] {
  * Demeter URL derived from the resource key. Throws with the actionable message
  * when neither is configured.
  */
-export function providerBaseUrl(): string {
+export function providerBaseUrl(lang: Lang = "es"): string {
   if (PROVIDER_URL !== "") return PROVIDER_URL.replace(/\/+$/, "");
+  if (PROVIDER_PROXY !== "") return PROVIDER_PROXY.replace(/\/+$/, "");
   if (DEMETER_API_KEY !== "") {
     return `https://${DEMETER_API_KEY}.cardano-${NETWORK}.blockfrost-m1.demeter.run/api/${DEMETER_API_VERSION}`;
   }
-  throw new Error(
-    "No read provider configured. Put VITE_PROVIDER_URL or VITE_DEMETER_API_KEY " +
-      "in the root .env and restart `just frontend`.",
-  );
+  throw new Error(translate(lang, "config.noProviderThrow"));
+}
+
+/**
+ * The key sent with the provider call, or `""` when the endpoint needs none.
+ *
+ * A proxy takes no key by definition, and a Demeter URL carries the key in its
+ * hostname, so the header key is only ever sent to an explicit
+ * `VITE_PROVIDER_URL`. That keeps a key out of the browser for the proxy shape.
+ */
+export function providerAuthKey(): string {
+  return PROVIDER_URL !== "" ? PROVIDER_KEY : "";
 }

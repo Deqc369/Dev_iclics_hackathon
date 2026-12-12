@@ -14,8 +14,9 @@ import {
 } from "@meshsdk/core";
 import { NatilleraContract, type NatilleraState } from "@natillera/core";
 
-import { NETWORK, PROVIDER_KEY, providerBaseUrl } from "./config";
+import { NETWORK, providerAuthKey, providerBaseUrl } from "./config";
 import { errorMessage } from "./format";
+import { translate, type Lang } from "./i18n";
 
 /** `txHash#index` of the seed UTxO the natillera is parameterised by. */
 export type SeedRef = { txHash: string; outputIndex: number };
@@ -35,9 +36,9 @@ let providerKey = "";
  * Throws with an actionable sentence when no provider key is configured — the
  * caller shows it instead of leaving the screen blank.
  */
-export function chainProvider(): BlockfrostProvider {
-  const url = providerBaseUrl();
-  const key = PROVIDER_KEY;
+export function chainProvider(lang: Lang = "es"): BlockfrostProvider {
+  const url = providerBaseUrl(lang);
+  const key = providerAuthKey();
   if (provider === null || providerUrl !== url || providerKey !== key) {
     provider = new BlockfrostProvider(url);
     // An endpoint that authenticates with a header (Demeter's current resource
@@ -62,9 +63,7 @@ export function chainProvider(): BlockfrostProvider {
  */
 const readOnlyWallet: TxWallet = {
   getChangeAddress: async (): Promise<string> => {
-    throw new Error(
-      "This session is read-only: connect a wallet before building a transaction.",
-    );
+    throw new Error(translate("es", "chain.readOnly"));
   },
 };
 
@@ -107,14 +106,19 @@ export type ReadOutcome =
   | { readonly kind: "loaded"; readonly loaded: LoadedNatillera }
   | ReadProblem;
 
-/** The three sentences the page shows, so the copy lives in one place. */
-export const READ_MESSAGES = {
-  missing:
-    "No hay ninguna natillera con ese seed UTxO: o no se ha creado todavía, o el seed " +
-    "está mal escrito. Revise el seed y vuelva a intentar.",
-  closed:
-    "Esta natillera está cerrada: su token de estado se quemó y no queda nada por hacer.",
-} as const;
+/**
+ * The two read sentences, built from the one dictionary. Spanish is the default;
+ * the page passes the active language through `readNatilleraOutcome`.
+ */
+function readMessages(lang: Lang) {
+  return {
+    missing: translate(lang, "chain.readMissing"),
+    closed: translate(lang, "chain.readClosed"),
+  };
+}
+
+/** The read sentences in the default language. */
+export const READ_MESSAGES = readMessages("es");
 
 /**
  * A Blockfrost-compatible provider answers 404 for an address it has never
@@ -137,14 +141,16 @@ const NO_HISTORY_STATUS = /"status":\s*404/;
 export async function readNatilleraOutcome(
   seed: SeedRef,
   wallet?: TxWallet,
+  lang: Lang = "es",
 ): Promise<ReadOutcome> {
+  const copy = readMessages(lang);
   let contract: NatilleraContract;
   try {
     contract = natilleraFor(seed, wallet);
   } catch (buildError) {
     return {
       kind: "failed",
-      message: `No pudimos preparar los validadores: ${errorMessage(buildError)}`,
+      message: translate(lang, "chain.prepareFailed", { error: errorMessage(buildError) }),
     };
   }
 
@@ -161,36 +167,34 @@ export async function readNatilleraOutcome(
       if (!NO_HISTORY_STATUS.test(errorMessage(historyError))) {
         return {
           kind: "failed",
-          message:
-            "No pudimos leer la cadena, así que no sabemos cómo va esta natillera. " +
-            `Revise la red y el proveedor: ${errorMessage(historyError)}`,
+          message: translate(lang, "chain.readFailed", { error: errorMessage(historyError) }),
         };
       }
       history = [];
     }
-    if (history.length === 0) return { kind: "missing", message: READ_MESSAGES.missing };
+    if (history.length === 0) return { kind: "missing", message: copy.missing };
 
     // The address has history, so a natillera existed. If no output holds the
     // state token any more, `Cerrar` burned it: the club is closed.
     const tokenUtxos = await provider.fetchAddressUTxOs(stateAddress, stateTokenUnit);
-    if (tokenUtxos.length === 0) return { kind: "closed", message: READ_MESSAGES.closed };
+    if (tokenUtxos.length === 0) return { kind: "closed", message: copy.closed };
 
     // The state is there and the address has history, so the failure is real:
     // an undecodable datum or a provider hiccup. Report it as such, not as a
     // missing natillera.
     return {
       kind: "failed",
-      message: `No pudimos leer el estado de esta natillera: ${errorMessage(readError)}`,
+      message: translate(lang, "chain.stateFailed", { error: errorMessage(readError) }),
     };
   }
 }
 
 /** The payment key hash of a connected wallet: the identity every rule checks. */
-export async function walletKeyHash(wallet: TxWallet): Promise<string> {
+export async function walletKeyHash(wallet: TxWallet, lang: Lang = "es"): Promise<string> {
   const address = await wallet.getChangeAddress();
   const { pubKeyHash } = deserializeAddress(address);
   if (!pubKeyHash) {
-    throw new Error(`The wallet address ${address} has no payment key hash.`);
+    throw new Error(translate(lang, "chain.noPaymentKey", { address }));
   }
   return pubKeyHash.toLowerCase();
 }

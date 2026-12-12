@@ -24,6 +24,7 @@
 // are integer basis points. No float ever holds money.
 
 import { errorMessage, formatAda, formatBps } from "./format";
+import { translate, type Lang, type MessageKey } from "./i18n";
 
 /** A stored parameter value: what `localStorage` and the JSON export carry. */
 export type ReglamentoValue = string | number | boolean;
@@ -47,13 +48,13 @@ export type GroupId = "grupo" | "plata" | "mora" | "prestamos" | "cierre";
 /** The order the rulebook itself uses. */
 export const GROUP_ORDER: readonly GroupId[] = ["grupo", "plata", "mora", "prestamos", "cierre"];
 
-/** Spanish headings for the five blocks (the users are Colombian families). */
-export const GROUP_LABELS: Readonly<Record<GroupId, string>> = {
-  grupo: "Grupo — socios y roles",
-  plata: "Plata — cuota, frecuencia y modalidad",
-  mora: "Mora — multa y días de gracia",
-  prestamos: "Préstamos — habilitado, límite, tasa y externos",
-  cierre: "Cierre — liquidación y retiro anticipado",
+/** Dictionary keys for the five block headings (rendered in the active language). */
+export const GROUP_LABELS: Readonly<Record<GroupId, MessageKey>> = {
+  grupo: "group.grupo.label",
+  plata: "group.plata.label",
+  mora: "group.mora.label",
+  prestamos: "group.prestamos.label",
+  cierre: "group.cierre.label",
 };
 
 /**
@@ -61,12 +62,12 @@ export const GROUP_LABELS: Readonly<Record<GroupId, string>> = {
  * one step per block (the five steps of the rulebook) plus a final review, so
  * nobody faces the whole document at once.
  */
-export const GROUP_STEP_TITLES: Readonly<Record<GroupId, string>> = {
-  grupo: "Socios",
-  plata: "Cuota y pozo",
-  mora: "Mora",
-  prestamos: "Préstamos",
-  cierre: "Cierre",
+export const GROUP_STEP_TITLES: Readonly<Record<GroupId, MessageKey>> = {
+  grupo: "group.grupo.step",
+  plata: "group.plata.step",
+  mora: "group.mora.step",
+  prestamos: "group.prestamos.step",
+  cierre: "group.cierre.step",
 };
 
 /**
@@ -106,19 +107,21 @@ export function minutesLeftFrom(stepIndex: number): number {
   return total + REVIEW_STEP_MINUTES;
 }
 
-/** A `select` choice: a stable machine value and its Spanish label. */
-export type FieldOption = { readonly value: string; readonly label: string };
+/** A `select` choice: a stable machine value and the dictionary key of its label. */
+export type FieldOption = { readonly value: string; readonly label: MessageKey };
 
 /** One parameter of the rulebook. */
 export type FieldSpec = {
   readonly id: string;
   readonly group: GroupId;
-  readonly label: string;
-  readonly help: string;
+  /** Dictionary key for the label; render it through `fieldLabel`. */
+  readonly label: MessageKey;
+  /** Dictionary key for the help text; render it through `fieldHelp`. */
+  readonly help: MessageKey;
   readonly kind: FieldKind;
-  /** Display unit appended to the formatted value ("ADA", "%", "socios", …). */
-  readonly unit?: string;
-  /** `select` only. */
+  /** Dictionary key for the display unit ("socios", "días", …), when there is one. */
+  readonly unit?: MessageKey;
+  /** `select` only: each label is a dictionary key. */
   readonly options?: readonly FieldOption[];
   readonly defaultValue: ReglamentoValue;
   /** `integer` only, inclusive. */
@@ -138,33 +141,31 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "socios",
     group: "grupo",
-    label: "Número de socios",
-    help:
-      "Cuántas personas forman la natillera. El contrato exige al menos 3; " +
-      "pasado 20 el reglamento habla de captación masiva.",
+    label: "field.socios.label",
+    help: "field.socios.help",
     kind: "integer",
-    unit: "socios",
+    unit: "unit.socios",
     defaultValue: 10,
     min: 1,
   },
   {
     id: "quienApruebaPrestamos",
     group: "grupo",
-    label: "Quién aprueba los préstamos",
-    help: "Elija quién autoriza un préstamo: el administrador, el tesorero o la asamblea completa. Así nadie presta la plata del pozo por su cuenta.",
+    label: "field.quienApruebaPrestamos.label",
+    help: "field.quienApruebaPrestamos.help",
     kind: "select",
     options: [
-      { value: "administrador", label: "Administrador" },
-      { value: "tesorero", label: "Tesorero" },
-      { value: "asamblea", label: "Asamblea" },
+      { value: "administrador", label: "option.administrador" },
+      { value: "tesorero", label: "option.tesorero" },
+      { value: "asamblea", label: "option.asamblea" },
     ],
     defaultValue: "administrador",
   },
   {
     id: "revisorActivo",
     group: "grupo",
-    label: "¿Hay un revisor que audita?",
-    help: "Un socio que ve todos los movimientos y no maneja plata.",
+    label: "field.revisorActivo.label",
+    help: "field.revisorActivo.help",
     kind: "boolean",
     defaultValue: false,
   },
@@ -173,35 +174,32 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "cuota",
     group: "plata",
-    label: "Cuota por socio, por ronda",
-    help:
-      "Lo que aporta cada socio en cada ronda: es la base de todo el pozo, así que " +
-      "debe ser mayor que cero. La escribe en pesos y se guarda en lovelace, la " +
-      "unidad de la cadena.",
+    label: "field.cuota.label",
+    help: "field.cuota.help",
     kind: "amount",
-    unit: "COP",
+    unit: "unit.cop",
     defaultValue: 10_000_000,
   },
   {
     id: "frecuencia",
     group: "plata",
-    label: "Frecuencia de pago",
-    help: "Cada cuánto se paga la cuota. Es calendario del grupo, no una regla de la cadena.",
+    label: "field.frecuencia.label",
+    help: "field.frecuencia.help",
     kind: "select",
     options: [
-      { value: "semanal", label: "Semanal" },
-      { value: "quincenal", label: "Quincenal" },
-      { value: "mensual", label: "Mensual" },
+      { value: "semanal", label: "option.semanal" },
+      { value: "quincenal", label: "option.quincenal" },
+      { value: "mensual", label: "option.mensual" },
     ],
     defaultValue: "quincenal",
   },
   {
     id: "diaDePago",
     group: "plata",
-    label: "Día de pago",
-    help: "Día del mes en que vence la cuota (1 a 31): el día en que la familia se reúne o consigna.",
+    label: "field.diaDePago.label",
+    help: "field.diaDePago.help",
     kind: "integer",
-    unit: "día",
+    unit: "unit.dia",
     defaultValue: 15,
     min: 1,
     max: 31,
@@ -209,44 +207,38 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "modalidad",
     group: "plata",
-    label: "Modalidad",
-    help:
-      "Rotativa es la que corre en la cadena: cada ronda un socio se lleva el pozo. " +
-      "Ahorro con devolución todavía no está en la cadena; queda como libro contable.",
+    label: "field.modalidad.label",
+    help: "field.modalidad.help",
     kind: "select",
     options: [
-      { value: "rotativa", label: "Rotativa (turnos)" },
-      { value: "ahorro_devolucion", label: "Ahorro con devolución" },
+      { value: "rotativa", label: "option.rotativa" },
+      { value: "ahorro_devolucion", label: "option.ahorro_devolucion" },
     ],
     defaultValue: "rotativa",
   },
   {
     id: "comisionBps",
     group: "plata",
-    label: "Comisión del organizador",
-    help:
-      "Porcentaje del pozo que se lleva quien organiza. La cadena la limita a 10% " +
-      "(1000 puntos básicos) y queda fija al crear la natillera.",
+    label: "field.comisionBps.label",
+    help: "field.comisionBps.help",
     kind: "percent",
-    unit: "%",
+    unit: "unit.percent",
     defaultValue: 0,
     maxBps: 1000,
   },
   {
     id: "permiteAportesExtraordinarios",
     group: "plata",
-    label: "¿Se permiten aportes extraordinarios?",
-    help:
-      "Ahorro voluntario aparte de la cuota: se registra aparte y entra en la " +
-      "liquidación, sin voto adicional.",
+    label: "field.permiteAportesExtraordinarios.label",
+    help: "field.permiteAportesExtraordinarios.help",
     kind: "boolean",
     defaultValue: false,
   },
   {
     id: "recaudoExtraPublico",
     group: "plata",
-    label: "¿El recaudo extra se abre al público?",
-    help: "Rifas, bingos o ventas por fuera del grupo. Se registran aparte de las cuotas.",
+    label: "field.recaudoExtraPublico.label",
+    help: "field.recaudoExtraPublico.help",
     kind: "boolean",
     defaultValue: false,
   },
@@ -255,32 +247,28 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "multaPorDia",
     group: "mora",
-    label: "Multa por día de mora",
-    help:
-      "Monto fijo por cada día de atraso, en pesos. Cero significa que la mora no " +
-      "tiene multa fija.",
+    label: "field.multaPorDia.label",
+    help: "field.multaPorDia.help",
     kind: "amount",
-    unit: "COP",
+    unit: "unit.cop",
     defaultValue: 0,
   },
   {
     id: "multaPorcentajeCuota",
     group: "mora",
-    label: "Multa como porcentaje de la cuota",
-    help:
-      "La otra forma de cobrar la mora: un porcentaje de la cuota. Deje en cero la " +
-      "que no use, para que la familia sepa cuál aplica.",
+    label: "field.multaPorcentajeCuota.label",
+    help: "field.multaPorcentajeCuota.help",
     kind: "percent",
-    unit: "%",
+    unit: "unit.percent",
     defaultValue: 0,
   },
   {
     id: "diasDeGracia",
     group: "mora",
-    label: "Días de gracia",
-    help: "Días que pasan después del vencimiento antes de cobrar la mora.",
+    label: "field.diasDeGracia.label",
+    help: "field.diasDeGracia.help",
     kind: "integer",
-    unit: "días",
+    unit: "unit.dias",
     defaultValue: 3,
     min: 0,
   },
@@ -289,75 +277,66 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "prestamosHabilitados",
     group: "prestamos",
-    label: "¿El reglamento permite préstamos?",
-    help: "Si está apagado, el fondo solo se reparte en turnos y no se presta.",
+    label: "field.prestamosHabilitados.label",
+    help: "field.prestamosHabilitados.help",
     kind: "boolean",
     defaultValue: false,
   },
   {
     id: "limitePrestamo",
     group: "prestamos",
-    label: "Límite del préstamo",
-    help:
-      "Hasta cuánto puede pedir un socio: hasta su ahorro, hasta el doble, o un " +
-      "monto fijo que apruebe la asamblea.",
+    label: "field.limitePrestamo.label",
+    help: "field.limitePrestamo.help",
     kind: "select",
     options: [
-      { value: "ahorro", label: "Hasta el ahorro" },
-      { value: "doble_ahorro", label: "Hasta el doble del ahorro" },
-      { value: "monto_fijo", label: "Un monto fijo" },
+      { value: "ahorro", label: "option.ahorro" },
+      { value: "doble_ahorro", label: "option.doble_ahorro" },
+      { value: "monto_fijo", label: "option.monto_fijo" },
     ],
     defaultValue: "ahorro",
   },
   {
     id: "limiteFijo",
     group: "prestamos",
-    label: "Monto fijo del límite",
-    help:
-      "Solo aplica cuando el límite es un monto fijo, en pesos. Déjelo en cero " +
-      "cuando no aplique.",
+    label: "field.limiteFijo.label",
+    help: "field.limiteFijo.help",
     kind: "amount",
-    unit: "COP",
+    unit: "unit.cop",
     defaultValue: 0,
   },
   {
     id: "tasaInteresMensual",
     group: "prestamos",
-    label: "Tasa de interés mensual",
-    help:
-      "La tasa que cobra la natillera por un préstamo. La usura la certifica la " +
-      "Superfinanciera cada mes y esta app no la conoce: se compara contra la que " +
-      "escriba abajo.",
+    label: "field.tasaInteresMensual.label",
+    help: "field.tasaInteresMensual.help",
     kind: "percent",
-    unit: "%",
+    unit: "unit.percent",
     defaultValue: 0,
   },
   {
     id: "tasaUsuraReferencia",
     group: "prestamos",
-    label: "Tasa de usura vigente que declara el grupo",
-    help:
-      "Escríbala usted: cambia cada mes y la app no la conoce. Con este número el " +
-      "reglamento le avisa si la tasa de interés se pasa.",
+    label: "field.tasaUsuraReferencia.label",
+    help: "field.tasaUsuraReferencia.help",
     kind: "percent",
-    unit: "%",
+    unit: "unit.percent",
     defaultValue: 0,
   },
   {
     id: "prestamosAExternosConFiador",
     group: "prestamos",
-    label: "¿Se presta a externos con fiador?",
-    help: "Un préstamo a alguien que no es socio, siempre con un socio que responda.",
+    label: "field.prestamosAExternosConFiador.label",
+    help: "field.prestamosAExternosConFiador.help",
     kind: "boolean",
     defaultValue: false,
   },
   {
     id: "plazoMeses",
     group: "prestamos",
-    label: "Plazo máximo",
-    help: "Meses que tiene un socio para pagar un préstamo, contados desde que lo recibe.",
+    label: "field.plazoMeses.label",
+    help: "field.plazoMeses.help",
     kind: "integer",
-    unit: "meses",
+    unit: "unit.meses",
     defaultValue: 6,
     min: 1,
   },
@@ -366,42 +345,36 @@ export const REGLAMENTO_FIELDS = [
   {
     id: "fechaInicio",
     group: "cierre",
-    label: "Inicio del ciclo",
-    help: "Primer día de la natillera, en formato AAAA-MM-DD (por ejemplo 2026-02-01).",
+    label: "field.fechaInicio.label",
+    help: "field.fechaInicio.help",
     kind: "date",
     defaultValue: "2026-02-01",
   },
   {
     id: "fechaCierre",
     group: "cierre",
-    label: "Fecha de liquidación",
-    help:
-      "El día del cierre y reparto del pozo, en formato AAAA-MM-DD. Después de esa " +
-      "fecha cada socio queda con su paz y salvo.",
+    label: "field.fechaCierre.label",
+    help: "field.fechaCierre.help",
     kind: "date",
     defaultValue: "2026-12-15",
   },
   {
     id: "repartoUtilidades",
     group: "cierre",
-    label: "Reparto de utilidades",
-    help:
-      "Cómo se reparte lo que sobra al cerrar: por partes iguales entre quienes " +
-      "cumplieron, o en proporción a lo que cada uno ahorró.",
+    label: "field.repartoUtilidades.label",
+    help: "field.repartoUtilidades.help",
     kind: "select",
     options: [
-      { value: "equitativo", label: "Equitativo entre los que cumplieron" },
-      { value: "proporcional_ahorro", label: "Proporcional al ahorro" },
+      { value: "equitativo", label: "option.equitativo" },
+      { value: "proporcional_ahorro", label: "option.proporcional_ahorro" },
     ],
     defaultValue: "equitativo",
   },
   {
     id: "permiteRetiroAnticipado",
     group: "cierre",
-    label: "¿Se permite el retiro anticipado?",
-    help:
-      "Derecho al capital ahorrado, sin utilidades ni intereses, y con paz y salvo " +
-      "del deudor si el socio es fiador.",
+    label: "field.permiteRetiroAnticipado.label",
+    help: "field.permiteRetiroAnticipado.help",
     kind: "boolean",
     defaultValue: true,
   },
@@ -440,6 +413,26 @@ export function fieldSpec(id: FieldId): FieldSpec {
   const found = REGLAMENTO_FIELDS.find((field) => field.id === id);
   if (found === undefined) throw new Error(`Unknown rulebook parameter "${id}".`);
   return found;
+}
+
+/** The label of a parameter in one language. */
+export function fieldLabel(id: FieldId, lang: Lang = "es"): string {
+  return translate(lang, fieldSpec(id).label);
+}
+
+/** The help text of a parameter in one language. */
+export function fieldHelp(id: FieldId, lang: Lang = "es"): string {
+  return translate(lang, fieldSpec(id).help);
+}
+
+/** A `select` option's label in one language. */
+export function optionLabel(option: FieldOption, lang: Lang = "es"): string {
+  return translate(lang, option.label);
+}
+
+/** The unit of a parameter in one language (`undefined` when it has none). */
+export function unitLabel(spec: FieldSpec, lang: Lang = "es"): string | undefined {
+  return spec.unit === undefined ? undefined : translate(lang, spec.unit);
 }
 
 /** The fields of one block, in schema order. */
@@ -512,58 +505,61 @@ function maxBpsOf(spec: FieldSpec): number {
  * field gets it for free, and field-specific rules live in
  * `validateReglamento`.
  */
-function valueProblem(spec: FieldSpec, raw: unknown): string | null {
-  const label = spec.label;
+function valueProblem(spec: FieldSpec, raw: unknown, lang: Lang): string | null {
+  const label = fieldLabel(spec.id as FieldId, lang);
   switch (spec.kind) {
     case "amount": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escriba un monto en pesos, sin decimales.`;
+        return translate(lang, "rule.amount.number", { label });
       }
-      if (raw < 0) return `${label}: un monto no puede ser negativo.`;
+      if (raw < 0) return translate(lang, "rule.amount.negative", { label });
       return null;
     }
     case "percent": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escriba un porcentaje con máximo dos decimales (por ejemplo 2,5).`;
+        return translate(lang, "rule.percent.number", { label });
       }
       if (raw < 0 || raw > maxBpsOf(spec)) {
-        return `${label}: debe quedar entre 0% y ${formatBps(BigInt(maxBpsOf(spec)))}: más que eso no cabe en el reglamento.`;
+        return translate(lang, "rule.percent.range", {
+          label,
+          max: formatBps(BigInt(maxBpsOf(spec))),
+        });
       }
       return null;
     }
     case "integer": {
       if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
-        return `${label}: escriba un número entero, sin signos ni decimales.`;
+        return translate(lang, "rule.integer.number", { label });
       }
       if (spec.min !== undefined && raw < spec.min) {
-        return `${label}: debe ser ${spec.min} o más.`;
+        return translate(lang, "rule.integer.min", { label, min: spec.min });
       }
       if (spec.max !== undefined && raw > spec.max) {
-        return `${label}: debe ser ${spec.max} o menos.`;
+        return translate(lang, "rule.integer.max", { label, max: spec.max });
       }
       return null;
     }
     case "date": {
       if (typeof raw !== "string" || !isRealDate(raw.trim())) {
-        return `${label}: escriba una fecha real en formato AAAA-MM-DD (por ejemplo 2026-02-01).`;
+        return translate(lang, "rule.date.invalid", { label });
       }
       return null;
     }
     case "select": {
       const options = spec.options ?? [];
       if (typeof raw !== "string" || !options.some((option) => option.value === raw)) {
-        const labels = options.map((option) => option.label).join(", ");
-        return `${label}: elija una de estas opciones: ${labels}.`;
+        const labels = options.map((option) => optionLabel(option, lang)).join(", ");
+        return translate(lang, "rule.select.invalid", { label, options: labels });
       }
       return null;
     }
     case "boolean": {
-      if (typeof raw !== "boolean") return `${label}: responda sí o no.`;
+      if (typeof raw !== "boolean") return translate(lang, "rule.boolean.invalid", { label });
       return null;
     }
     case "text": {
       if (typeof raw !== "string" || raw.trim() === "") {
-        return `${label}: no puede quedar vacío.`;
+        return translate(lang, "rule.text.empty", { label });
       }
       return null;
     }
@@ -584,7 +580,7 @@ function warning(fieldId: FieldId, message: string): Issue {
  * `errors` are values the contract or arithmetic cannot accept. `warnings` are
  * legal-or-prudential advice: visible, never blocking.
  */
-export function validateReglamento(values: Reglamento): ValidationResult {
+export function validateReglamento(values: Reglamento, lang: Lang = "es"): ValidationResult {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
 
@@ -592,9 +588,9 @@ export function validateReglamento(values: Reglamento): ValidationResult {
     const id = spec.id as FieldId;
     const stored: unknown = (values as Record<string, unknown>)[id];
     if (stored === undefined) {
-      errors.push(error(id, `${spec.label}: falta el valor.`));
+      errors.push(error(id, translate(lang, "rule.missing", { label: fieldLabel(id, lang) })));
       continue;
-    }    const problem = valueProblem(spec, stored);
+    }    const problem = valueProblem(spec, stored, lang);
     if (problem !== null) errors.push(error(id, problem));
   }
 
@@ -613,94 +609,65 @@ export function validateReglamento(values: Reglamento): ValidationResult {
   // on chain (spec/natillera.md, Create), so they cannot be warnings here.
   if (Number.isSafeInteger(cuota) && cuota <= 0) {
     errors.push(
-      error("cuota", "La cuota debe ser mayor que cero: es la base de todo el pozo."),
+      error("cuota", translate(lang, "rule.cuota.positive")),
     );
   }
   if (Number.isSafeInteger(socios) && socios > 0 && socios < 3) {
     errors.push(
-      error("socios", "La natillera necesita al menos 3 socios: con menos no hay turnos que repartir."),
+      error("socios", translate(lang, "rule.socios.min")),
     );
   }
 
   // --- warnings: legal and prudential, never blocking ---------------------
   if (socios > 20) {
     warnings.push(
-      warning(
-        "socios",
-        "Más de 20 socios: el reglamento habla de captación masiva. Si el grupo se " +
-          "abre a desconocidos, conviene revisarlo con un contador o un abogado.",
-      ),
+      warning("socios", translate(lang, "warn.socios.many")),
     );
   }
   if (textOf(values, "modalidad") === "ahorro_devolucion") {
     warnings.push(
-      warning(
-        "modalidad",
-        "La modalidad de ahorro con devolución no está en la cadena: hoy la cadena " +
-          "solo hace natillera rotativa. El reglamento queda como libro contable.",
-      ),
+      warning("modalidad", translate(lang, "warn.modalidad.ahorro")),
     );
   }
   if (flagOf(values, "recaudoExtraPublico")) {
     warnings.push(
-      warning(
-        "recaudoExtraPublico",
-        "Una rifa o bingo abierto al público puede requerir permiso de Coljuegos. " +
-          "Registre ese recaudo aparte de las cuotas.",
-      ),
+      warning("recaudoExtraPublico", translate(lang, "warn.recaudo.public")),
     );
   }
   if (multaPorDia > 0 && cuota > 0 && multaPorDia > cuota) {
     warnings.push(
-      warning(
-        "multaPorDia",
-        "La mora por día cuesta más que la cuota: confirme que la asamblea lo aprobó.",
-      ),
+      warning("multaPorDia", translate(lang, "warn.multa.greater")),
     );
   }
   if (multaPorDia > 0 && multaPorcentajeCuota > 0) {
     warnings.push(
-      warning(
-        "multaPorcentajeCuota",
-        "El reglamento multa por día o como porcentaje de la cuota, no las dos: " +
-          "confirme cuál aplica y deje la otra en cero.",
-      ),
+      warning("multaPorcentajeCuota", translate(lang, "warn.multa.both")),
     );
   }
   if (diasDeGracia > 30) {
     warnings.push(
-      warning(
-        "diasDeGracia",
-        "Más de 30 días de gracia: un socio podría pasar más de un mes sin aportar al pozo.",
-      ),
+      warning("diasDeGracia", translate(lang, "warn.gracia.many")),
     );
   }
   if (tasa > 0 && usura === 0) {
     warnings.push(
-      warning(
-        "tasaUsuraReferencia",
-        "No ha escrito la tasa de usura vigente. La app no la conoce ni la inventa: " +
-          "escríbala para poder avisarle si la tasa de interés se pasa.",
-      ),
+      warning("tasaUsuraReferencia", translate(lang, "warn.usura.missing")),
     );
   }
   if (usura > 0 && tasa > usura) {
     warnings.push(
       warning(
         "tasaInteresMensual",
-        `La tasa mensual (${formatBps(BigInt(tasa))}) supera la usura que usted declaró ` +
-          `(${formatBps(BigInt(usura))}). La usura la certifica la Superfinanciera cada ` +
-          "mes: confírmela antes de prestar.",
+        translate(lang, "warn.tasa.over", {
+          rate: formatBps(BigInt(tasa)),
+          usury: formatBps(BigInt(usura)),
+        }),
       ),
     );
   }
   if (isRealDate(inicio) && isRealDate(cierre) && cierre < inicio) {
     warnings.push(
-      warning(
-        "fechaCierre",
-        "La fecha de liquidación es anterior al inicio de la natillera: el pozo quedaría " +
-          "cerrado antes de empezar.",
-      ),
+      warning("fechaCierre", translate(lang, "warn.fecha.order")),
     );
   }
 
@@ -708,7 +675,11 @@ export function validateReglamento(values: Reglamento): ValidationResult {
 }
 
 /** The sentence to show for one value, in the field's own unit. */
-export function formatFieldValue(id: FieldId, value: ReglamentoValue): string {
+export function formatFieldValue(
+  id: FieldId,
+  value: ReglamentoValue,
+  lang: Lang = "es",
+): string {
   const spec = fieldSpec(id);
   switch (spec.kind) {
     case "amount":
@@ -716,13 +687,15 @@ export function formatFieldValue(id: FieldId, value: ReglamentoValue): string {
     case "percent":
       return typeof value === "number" ? formatBps(BigInt(value)) : String(value);
     case "boolean":
-      return value === true ? "Sí" : "No";
+      return value === true ? translate(lang, "common.yes") : translate(lang, "common.no");
     case "select": {
       const option = spec.options?.find((candidate) => candidate.value === value);
-      return option?.label ?? String(value);
+      return option === undefined ? String(value) : optionLabel(option, lang);
     }
-    default:
-      return spec.unit === undefined ? String(value) : `${String(value)} ${spec.unit}`;
+    default: {
+      const unit = unitLabel(spec, lang);
+      return unit === undefined ? String(value) : `${String(value)} ${unit}`;
+    }
   }
 }
 
@@ -782,9 +755,7 @@ export function storageKey(seed: string | null | undefined): string {
 function defaultStorage(): StorageLike {
   const store = (globalThis as { localStorage?: StorageLike }).localStorage;
   if (store === undefined) {
-    throw new Error(
-      "Este navegador no expone localStorage: el reglamento no se puede guardar aquí.",
-    );
+    throw new Error(translate("es", "reglamento.storageUnavailable"));
   }
   return store;
 }
@@ -814,6 +785,7 @@ export type LoadResult = {
 export function loadReglamento(
   seed?: string | null,
   storage: StorageLike = defaultStorage(),
+  lang: Lang = "es",
 ): LoadResult {
   let raw: string | null = null;
   try {
@@ -821,29 +793,29 @@ export function loadReglamento(
   } catch (storageError) {
     return {
       reglamento: defaultReglamento(),
-      problem: `No pude leer el reglamento guardado: ${errorMessage(storageError)}`,
+      problem: translate(lang, "reglamento.loadStorage", { error: errorMessage(storageError) }),
       restored: false,
     };
   }
   if (raw === null) return { reglamento: defaultReglamento(), problem: null, restored: false };
   try {
-    const parsed = parseReglamento(raw);
+    const parsed = parseReglamento(raw, lang);
     const rejected =
       parsed.rejected.length === 0
-        ? ""
-        : ` Se ignoraron ${parsed.rejected.length} valor(es) inválido(s): ` +
-          parsed.rejected.map((entry) => entry.fieldId).join(", ") + ".";
+        ? null
+        : translate(lang, "reglamento.loadIgnored", {
+            count: parsed.rejected.length,
+            fields: parsed.rejected.map((entry) => entry.fieldId).join(", "),
+          });
     return {
       reglamento: parsed.reglamento,
-      problem: rejected === "" ? null : rejected.trim(),
+      problem: rejected,
       restored: true,
     };
   } catch (parseError) {
     return {
       reglamento: defaultReglamento(),
-      problem:
-        "No pude leer el reglamento guardado en este navegador y usé los valores por " +
-        `defecto: ${errorMessage(parseError)}`,
+      problem: translate(lang, "reglamento.loadCorrupt", { error: errorMessage(parseError) }),
       restored: false,
     };
   }
@@ -895,40 +867,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * reported per field in `rejected` and the field falls back to its default, so
  * an import never silently disappears.
  */
-export function parseReglamento(text: string): ParseResult {
+export function parseReglamento(text: string, lang: Lang = "es"): ParseResult {
   let document: unknown;
   try {
     document = JSON.parse(text);
   } catch {
-    throw new Error(
-      "El archivo importado no es JSON válido: revisa que sea el archivo que exportó " +
-        "la app, sin cortarlo ni pegarlo a medias.",
-    );
+    throw new Error(translate(lang, "reglamento.notJson"));
   }
   if (!isRecord(document)) {
-    throw new Error(
-      "El archivo importado no es un reglamento: debe ser un objeto JSON con la clave " +
-        '"reglamento".',
-    );
+    throw new Error(translate(lang, "reglamento.notReglamento"));
   }
   if (document.format !== undefined && document.format !== FORMAT) {
     const found = typeof document.format === "string" ? document.format : typeof document.format;
-    throw new Error(
-      `El formato del archivo es "${found}", no "${FORMAT}". Importa un reglamento ` +
-        "exportado por esta app.",
-    );
+    throw new Error(translate(lang, "reglamento.wrongFormat", { found, expected: FORMAT }));
   }
   if (document.version !== undefined && document.version !== FORMAT_VERSION) {
     throw new Error(
-      `La versión del archivo es ${jsonText(document.version)} y esta app lee la ` +
-        `${FORMAT_VERSION}.`,
+      translate(lang, "reglamento.wrongVersion", {
+        found: jsonText(document.version),
+        expected: FORMAT_VERSION,
+      }),
     );
   }
   const body = document.reglamento;
   if (!isRecord(body)) {
-    throw new Error(
-      'El archivo no trae el reglamento: falta la clave "reglamento" con los parámetros.',
-    );
+    throw new Error(translate(lang, "reglamento.noBody"));
   }
 
   const known = new Set<string>(REGLAMENTO_FIELDS.map((field) => field.id));
@@ -943,7 +906,7 @@ export function parseReglamento(text: string): ParseResult {
       continue;
     }
     const raw = body[id];
-    const problem = valueProblem(spec, raw);
+    const problem = valueProblem(spec, raw, lang);
     if (problem !== null) {
       rejected.push({ fieldId: id, reason: problem });
       continue;
@@ -955,7 +918,7 @@ export function parseReglamento(text: string): ParseResult {
     if (known.has(key)) continue;
     rejected.push({
       fieldId: key,
-      reason: `"${key}" no es un parámetro del reglamento; se ignoró.`,
+      reason: translate(lang, "rule.unknownParameter", { key }),
     });
   }
 

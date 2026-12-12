@@ -25,6 +25,8 @@ _blueprint:
     @if [ ! -f ../off-chain/src/blueprint.generated.ts ]; then node ../off-chain/scripts/bundle-blueprint.mjs; fi
 
 # Production build: the strict type check, then the static bundle in dist/.
+# It fails loudly when VITE_DEMO_MNEMONIC is set: a demo private key must not be
+# compiled into a production bundle (auditoria M1, src/demoGuard.ts).
 build: _install _blueprint
     @npm run --silent build
 

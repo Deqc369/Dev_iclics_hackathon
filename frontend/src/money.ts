@@ -9,6 +9,7 @@
 // All the arithmetic is bigint. No float ever touches money.
 
 import { formatAda } from "./format";
+import { translate, type Lang } from "./i18n";
 
 /** Lovelace in one ADA. The chain's own fixed unit, not a rate. */
 export const LOVELACE_PER_ADA = 1_000_000n;
@@ -28,7 +29,7 @@ export function formatCop(value: bigint): string {
  * `45 000`, plus a leading `$`. An empty field is 0. Cents are refused with a
  * sentence instead of being rounded off behind the user's back.
  */
-export function parseCop(text: string): bigint {
+export function parseCop(text: string, lang: Lang = "es"): bigint {
   const cleaned = text.replace(/\$/g, "").replace(/\s/g, "").trim();
   if (cleaned === "") return 0n;
   if (/^\d+$/.test(cleaned)) return BigInt(cleaned);
@@ -36,64 +37,49 @@ export function parseCop(text: string): bigint {
     return BigInt(cleaned.replace(/\./g, ""));
   }
   if (/[.,]/.test(cleaned)) {
-    throw new Error(
-      `"${text.trim()}" no sirve como monto en pesos: escriba pesos completos, sin decimales ` +
-        "(por ejemplo 45.000).",
-    );
+    throw new Error(translate(lang, "money.cop.cents", { text: text.trim() }));
   }
-  throw new Error(
-    `"${text.trim()}" no es un monto en pesos: escriba solo números, por ejemplo 45.000.`,
-  );
+  throw new Error(translate(lang, "money.cop.invalid", { text: text.trim() }));
 }
 
 /**
  * The rate a person typed: pesos per 1 ADA. It is deliberately *required* — 0
  * and an empty field are errors, because the app refuses to invent one.
  */
-export function parseRate(text: string): bigint {
+export function parseRate(text: string, lang: Lang = "es"): bigint {
   let rate: bigint;
   try {
-    rate = parseCop(text);
+    rate = parseCop(text, lang);
   } catch {
-    throw new Error(
-      "La tasa de cambio es cuántos pesos vale 1 ADA (por ejemplo 4.500). " +
-        "Escríbala como un número entero de pesos.",
-    );
+    throw new Error(translate(lang, "money.rate.format"));
   }
   if (rate <= 0n) {
-    throw new Error(
-      "La tasa de cambio es cuántos pesos vale 1 ADA (por ejemplo 4.500). " +
-        "Escríbala: la app no la inventa.",
-    );
+    throw new Error(translate(lang, "money.rate.required"));
   }
   return rate;
 }
 
 /** Pesos → lovelace, rounded **down**: never promises more ADA than the pesos buy. */
-export function copToLovelace(cop: bigint, copPerAda: bigint): bigint {
+export function copToLovelace(cop: bigint, copPerAda: bigint, lang: Lang = "es"): bigint {
   if (copPerAda <= 0n) {
-    throw new Error(
-      "No hay tasa de cambio: son los pesos por 1 ADA, y hace falta para pasar la cuota a ADA.",
-    );
+    throw new Error(translate(lang, "money.rate.missing"));
   }
-  if (cop < 0n) throw new Error("Un monto en pesos no puede ser negativo.");
+  if (cop < 0n) throw new Error(translate(lang, "money.cop.negative"));
   return (cop * LOVELACE_PER_ADA) / copPerAda;
 }
 
 /** Lovelace → pesos, so a stored value can be shown in the unit they think in. */
-export function lovelaceToCop(lovelace: bigint, copPerAda: bigint): bigint {
+export function lovelaceToCop(lovelace: bigint, copPerAda: bigint, lang: Lang = "es"): bigint {
   if (copPerAda <= 0n) {
-    throw new Error(
-      "No hay tasa de cambio: son los pesos por 1 ADA, y hace falta para mostrar los montos en pesos.",
-    );
+    throw new Error(translate(lang, "money.rate.missingDisplay"));
   }
   return (lovelace * copPerAda) / LOVELACE_PER_ADA;
 }
 
 /** `450000n` at 4.500 pesos per ADA → `"450.000 pesos = 100.00 ADA"`. */
-export function copWithAda(cop: bigint, copPerAda: bigint): string {
-  const ada = formatAda(copToLovelace(cop, copPerAda));
-  return `${formatCop(cop)} pesos = ${ada}`;
+export function copWithAda(cop: bigint, copPerAda: bigint, lang: Lang = "es"): string {
+  const ada = formatAda(copToLovelace(cop, copPerAda, lang));
+  return `${formatCop(cop)} ${translate(lang, "format.pesos")} = ${ada}`;
 }
 
 // --- Persistence ---------------------------------------------------------

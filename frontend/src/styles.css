@@ -1,7 +1,16 @@
 /* A single small stylesheet: no UI framework, no CSS-in-JS dependency.
-   Legibility first — one accent, generous line height, tabular numbers. */
+   Legibility first — one accent, generous line height, tabular numbers.
 
-:root {
+   Colours are custom properties so one stylesheet paints both themes. The root
+   carries `data-theme="light" | "dark"` (set by src/theme.ts) and
+   `data-theme-pref="system|light|dark"`; the dark palette is the default so a
+   page that has not run the theme module yet is still readable, and a light OS
+   gets the light palette through the media query below. Body text contrast is
+   at least 4.5:1 in both palettes (checked in src/theme.test.ts against these
+   hex values). */
+
+:root,
+:root[data-theme="dark"] {
   --bg: #0f1419;
   --panel: #161c24;
   --panel-2: #1d2531;
@@ -9,11 +18,59 @@
   --text: #e8eef6;
   --muted: #9aa9bb;
   --accent: #59d3a7;
+  --on-accent: #07130e;
   --warn: #f2c46b;
   --danger: #ff8a80;
   --yes: #59d3a7;
   --no: #8b98a8;
+  --warn-bg: #241f13;
+  --ok-bg: #12241d;
+  --danger-bg: #27161a;
+  --turn-bg: #16261f;
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f6f8fa;
+  --panel: #ffffff;
+  --panel-2: #edf1f6;
+  --line: #c7d0da;
+  --text: #16202b;
+  --muted: #4b5765;
+  --accent: #0b6b4a;
+  --on-accent: #ffffff;
+  --warn: #7a4b00;
+  --danger: #a01f1f;
+  --yes: #0b6b4a;
+  --no: #5b6672;
+  --warn-bg: #fdf4e2;
+  --ok-bg: #e8f5ee;
+  --danger-bg: #fbeceb;
+  --turn-bg: #e4f2ea;
+  color-scheme: light;
+}
+
+/* A page that has not resolved the preference yet follows the OS. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #f6f8fa;
+    --panel: #ffffff;
+    --panel-2: #edf1f6;
+    --line: #c7d0da;
+    --text: #16202b;
+    --muted: #4b5765;
+    --accent: #0b6b4a;
+    --on-accent: #ffffff;
+    --warn: #7a4b00;
+    --danger: #a01f1f;
+    --yes: #0b6b4a;
+    --no: #5b6672;
+    --warn-bg: #fdf4e2;
+    --ok-bg: #e8f5ee;
+    --danger-bg: #fbeceb;
+    --turn-bg: #e4f2ea;
+    color-scheme: light;
+  }
 }
 
 * {
@@ -43,6 +100,40 @@ body {
   gap: 16px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 16px;
+}
+
+.masthead-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.control select {
+  width: auto;
+  min-width: 130px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-family: inherit;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 h1 {
@@ -107,17 +198,17 @@ p {
 
 .banner.warn {
   border-left-color: var(--warn);
-  background: #241f13;
+  background: var(--warn-bg);
 }
 
 .banner.ok {
   border-left-color: var(--yes);
-  background: #12241d;
+  background: var(--ok-bg);
 }
 
 .banner.danger {
   border-left-color: var(--danger);
-  background: #27161a;
+  background: var(--danger-bg);
 }
 
 .facts {
@@ -174,7 +265,7 @@ p {
 }
 
 .members tr.is-turn td {
-  background: #16261f;
+  background: var(--turn-bg);
 }
 
 .tag {
@@ -261,7 +352,7 @@ button:focus-visible {
 button {
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: #07130e;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   border-radius: 8px;
@@ -427,7 +518,7 @@ input[type="checkbox"] {
 .step-dot.current .step-jump {
   background: var(--accent);
   border-color: var(--accent);
-  color: #07130e;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -505,7 +596,7 @@ input[type="checkbox"] {
 }
 
 .members tr.row-problem td {
-  background: #27161a;
+  background: var(--danger-bg);
 }
 
 .members td input {

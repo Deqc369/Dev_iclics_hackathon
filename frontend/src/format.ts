@@ -1,6 +1,12 @@
 // Human formatting for the numbers the protocol stores. Amounts are lovelace
 // (bigint) everywhere inside the contract; they are only turned into ADA here,
 // at the edge, so nothing in the UI can lose precision on the way.
+//
+// Currency codes ("ADA") and hash literals are not translated; the sentences
+// around them are, through the one dictionary (`i18n.ts`). Every function keeps
+// Spanish as its default so the pure-module tests read exactly as before.
+
+import { translate, type Lang } from "./i18n";
 
 const LOVELACE_PER_ADA = 1_000_000n;
 
@@ -32,26 +38,22 @@ export function shortKey(key: string, head = 8, tail = 6): string {
 }
 
 /** ADA text (`"12.5"`) → lovelace, exactly. Rejects anything else. */
-export function parseAda(text: string): bigint {
+export function parseAda(text: string, lang: Lang = "es"): bigint {
   const cleaned = text.trim().replace(/,/g, "");
-  if (cleaned === "") throw new Error("Enter the contribution in ADA, e.g. 10.");
+  if (cleaned === "") throw new Error(translate(lang, "format.ada.empty"));
   if (!/^\d+(\.\d{1,6})?$/.test(cleaned)) {
-    throw new Error(
-      `"${text.trim()}" is not an ADA amount. Use digits with at most 6 decimals, e.g. 10 or 2.5.`,
-    );
+    throw new Error(translate(lang, "format.ada.invalid", { text: text.trim() }));
   }
   const [whole = "0", fraction = ""] = cleaned.split(".");
   return BigInt(whole) * LOVELACE_PER_ADA + BigInt(fraction.padEnd(6, "0"));
 }
 
 /** Percentage text (`"2.5"`) → basis points, exactly. */
-export function parsePercentToBps(text: string): bigint {
+export function parsePercentToBps(text: string, lang: Lang = "es"): bigint {
   const cleaned = text.trim();
   if (cleaned === "") return 0n;
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
-    throw new Error(
-      `"${cleaned}" is not a percentage. Use digits with at most 2 decimals, e.g. 0 or 2.5.`,
-    );
+    throw new Error(translate(lang, "format.percent.invalid", { text: cleaned }));
   }
   const [whole = "0", fraction = ""] = cleaned.split(".");
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
@@ -63,7 +65,7 @@ const KEY_HASH = /^[0-9a-f]{56}$/;
  * A comma/newline/space separated list of verification key hashes, normalized to
  * lowercase hex. Names the offending entry instead of dropping it.
  */
-export function parseKeyList(text: string, what: string): string[] {
+export function parseKeyList(text: string, what: string, lang: Lang = "es"): string[] {
   const entries = text
     .split(/[\s,;]+/)
     .map((entry) => entry.trim())
@@ -71,28 +73,25 @@ export function parseKeyList(text: string, what: string): string[] {
     .map((entry) => entry.toLowerCase());
   const invalid = entries.find((entry) => !KEY_HASH.test(entry));
   if (invalid !== undefined) {
-    throw new Error(
-      `${what}: "${invalid}" is not a verification key hash. ` +
-        "Each one is 56 hex characters (28 bytes), without a prefix.",
-    );
+    throw new Error(translate(lang, "format.keylist.invalid", { what, value: invalid }));
   }
   return entries;
 }
 
 /** A `txHash#index` text → the seed reference the contract is parameterised by. */
-export function parseSeedText(text: string): { txHash: string; outputIndex: number } {
+export function parseSeedText(
+  text: string,
+  lang: Lang = "es",
+): { txHash: string; outputIndex: number } {
   const cleaned = text.trim().replace(/^#/, "");
   const match = /^([0-9a-fA-F]{64})(?:[#:\s]\s*(\d{1,6}))?$/.exec(cleaned);
   if (match === null) {
-    throw new Error(
-      `"${text.trim()}" is not a seed UTxO reference. Use the transaction hash and ` +
-        "the output index as <64 hex characters>#<index>, e.g. 3f2a…c1#0.",
-    );
+    throw new Error(translate(lang, "format.seed.invalid", { text: text.trim() }));
   }
   const [, txHash = "", index] = match;
   const outputIndex = index === undefined ? 0 : Number(index);
   if (!Number.isSafeInteger(outputIndex) || outputIndex < 0) {
-    throw new Error(`"${index}" is not a valid output index for the seed UTxO.`);
+    throw new Error(translate(lang, "format.seed.index", { index: index ?? "" }));
   }
   return { txHash: txHash.toLowerCase(), outputIndex };
 }

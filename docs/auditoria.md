@@ -18,6 +18,46 @@ plan de marketing: los hallazgos críticos están sin arreglar y así se dice.
 
 ---
 
+## Estado tras la implementación
+
+Esta sección se agregó después de la revisión, para que el documento no envejezca mintiendo. Cada hallazgo tiene ahora un estado y, cuando se cerró, la evidencia.
+
+| Hallazgo | Estado | Evidencia |
+|---|---|---|
+| **C1** impago que traba el pozo | **Cerrado en v2** | `deadline` por ronda y redenominador `Cancelar` con `validity_range`. Probado en preprod: crear, aportar 2 de 3, vencer el plazo, cancelar → 22,5 ADA a cada aportante, token quemado (`87c1354b…`). El tercero nunca pagó y el pozo no quedó trabado |
+| **C2** sorteo no verificable | **Cerrado en v2** | compromiso-revelación dentro del validador: cada socio aporta 32 bytes con su primera cuota y el orden se calcula al completarse la ronda 1. Función de orden documentada y con vectores fijos en tests de ambos lados |
+| **A1** mayoría mueve turnos | **Cerrado en v2** | `Reordenar` sólo en la ventana en que el orden existe (ronda 1 completa, nada cobrado), y firma de todo socio cuya posición cambie |
+| **A2** dos verdades del padrón | **Cerrado (spec)** | invariante I15: `members` es el padrón; el número del libro es recordatorio de captura y nunca configuración |
+| **A3** sin colateral | **Cerrado en v2** | `bond` por socio, pagado con la primera cuota, devuelto en `Cerrar`; quien no paga la ronda abierta lo pierde en el reparto de `Cancelar` |
+| **A4** la llave viajaba en el bundle | **Cerrado** | `tools/provider-proxy.mjs` + `just proxy`: la llave queda en la máquina, el navegador usa `VITE_PROVIDER_PROXY`. Verificado: GET 200, POST 405, ruta fuera de forma 403 |
+| **M1** firma de demostración en producción | **Cerrado** | el build de producción **falla** si `VITE_DEMO_MNEMONIC` está definida, comprobado con el mensaje real |
+| **M2** reglamento sólo local | **Cerrado** | link compartible `#natillera=<base64url>` con el reglamento y la lista, validado al abrirlo con reporte por campo y por fila |
+| **M3** sin motor contable | **Cerrado** | `off-chain/src/book.ts`: mora con gracia y tope, amortización con interés truncado, abonos mora→interés→capital, liquidación con las dos reglas de reparto y conservación aseverada. 38 tests |
+| **M4** sin auditoría por usuario | **Cerrado** | registro local por acción (quién, qué, cuándo, por qué), visible y exportable, con la aclaración de que es libro y no cadena |
+| **M5** un solo firmante | **Aceptado** | es una consecuencia del modelo eUTxO: cada socio firma lo suyo. El tesorero que recoge la plata no tiene forma de firmar por otro, y eso es correcto, no un defecto |
+| **M6** sin versionado | **Cerrado en v2** | el asset name del token de estado es `natillera2`; sección de versiones y migración en el spec |
+| **B1** polvo del cierre al organizador | **Cerrado en v2** | `Cerrar` paga a cada socio su bono y sólo el resto al organizador |
+| **B2** comisión inmutable | **Aceptado** | decisión de seguridad deliberada |
+| **B3** token no transferible | **Aceptado** | con M6 el camino es una natillera nueva y una tabla de migración |
+| **B4** sin alertas | **Pendiente** | el plazo de la ronda ya vive en el datum, así que un job puede leerlo y avisar; no se implementó |
+| **B5** interfaz mezclada | **Cerrado** | un diccionario de 455 claves por idioma, español por defecto, con selector persistido; un test exige que los dos diccionarios tengan exactamente las mismas claves |
+
+Además, y porque lo pidió el dueño: **tema claro, oscuro y seguir al sistema**, persistido, con contraste 4.5:1 medido por un test en las dos paletas.
+
+### Lo que la implementación dejó a la vista
+
+Tres defectos que ningún test unitario vio y que sólo aparecieron construyendo transacciones reales contra preprod. Se documentan porque son la mejor evidencia de por qué esta auditoría insiste en probar en cadena:
+
+1. **La tupla del compromiso se codificaba como `Constr 0`** cuando el blueprint dice que una tupla de Aiken es datos de tipo lista. Habría roto el primer aporte de cada socio.
+2. **`contributed` se comparaba por posición** en la revalidación del datum, mientras el builder apila al final: el segundo aportante de una ronda era rechazado por el script. El primero pasaba porque la lista estaba vacía.
+3. **Una dirección bech32 donde va un key hash** llegaba hasta Mesh y moría con un `INVALID_DATA` opaco, en vez de decir qué miembro estaba mal.
+
+Los tres están arreglados y fijados con tests, incluido uno que usa al propio Mesh como oráculo en vez de comparar el codificador contra su propio decodificador.
+
+### Deuda de testnet, declarada
+
+Cuatro natilleras de intentos fallidos quedaron bajo scripts superados: 25 tADA cada una en preprod, inmovilizadas por hash de script viejo. En una red de prueba no vale nada y no afecta al entregable, pero se dice: quien audite el balance de esa dirección verá lovelace que no se puede gastar.
+
 ## Resumen
 
 | Severidad | Cantidad | Estado |
@@ -203,9 +243,9 @@ Para que la auditoría no se lea como una lista de culpas:
 
 ---
 
-## Por qué C1 y C2 no están arreglados
+## Por qué C1 y C2 no se arreglaron en la v1 (y qué cambió)
 
-Por disciplina de entrega, no por olvido. Los dos exigen tocar el validador; cambiar el
+Se dejaron sin tocar en la v1 por disciplina de entrega, no por olvido. Los dos exigían tocar el validador y cambiar el
 validador cambia el script hash, lo que cambia la dirección de estado y **deja huérfanas las
 natilleras ya creadas**. Con un despliegue vivo y una entrega a horas, introducir un
 redespliegue que no haya sido probado contra la cadena es el peor riesgo disponible.
@@ -219,4 +259,4 @@ La ruta correcta, en orden:
 3. Redesplegar como **versión 2**, con el asset name del token incluyendo la versión (M6), y
    mantener la v1 funcionando hasta que la v2 pase la corrida completa en preprod.
 
-Eso es un día de trabajo con su prueba en cadena, no una tarde.
+Eso es un día de trabajo con su prueba en cadena, no una tarde — y es exactamente lo que se hizo después: la v2 está implementada, con 111 checks de Aiken y la corrida de cancelación probada en preprod. La v1 sigue desplegada y sus natilleras siguen siendo válidas para el script con que nacieron; la app apunta a la v2.

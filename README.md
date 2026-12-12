@@ -421,7 +421,10 @@ What it does:
   deployment must use a CIP-30 wallet. It builds the same `TxWallet` the CIP-30
   path gives the contract library, so nothing below the UI branches on which
   wallet it holds — and it **refuses mainnet** with a readable error before it
-  touches the mnemonic (`frontend/src/demoWallet.ts`).
+  touches the mnemonic (`frontend/src/demoWallet.ts`). It must not exist in
+  production: `npm run build` **fails loudly** when `VITE_DEMO_MNEMONIC` is set,
+  and the rule is pinned by `frontend/src/demoGuard.test.ts`. `npm run dev`
+  keeps the demo signer working.
 
 Amounts come from the datum in lovelace and are displayed in ADA; the commission
 is stored in basis points and displayed as a percentage.
@@ -503,6 +506,40 @@ which need no browser and no provider:
 cd frontend && npx vitest run
 ```
 
+### Language, theme, share link and the action log
+
+Two switches live in the header, and both are persisted in `localStorage`.
+
+- **Language** — every user-facing string is a key in one dictionary,
+  `frontend/src/i18n.ts`, with a complete `es` and `en` copy. Spanish is the
+  default. The rulebook's labels, help, options and validation sentences, the
+  roster parser's per-row problems, the money/format helpers' errors and the
+  disabled reasons all read from it; `i18n.test.ts` fails if the two languages
+  ever have different keys or an empty value. Sentences that come from the
+  off-chain library are English by construction and are **not** translated: the
+  UI prefixes them with *Del contrato:* / *From the contract:* so the reader
+  knows where that sentence comes from.
+- **Theme** — *follow the system* (the default), *light* or *dark*
+  (`frontend/src/theme.ts`). The choice is stored under `natillera.theme.v1`;
+  what the page paints is resolved against `prefers-color-scheme` and written as
+  `data-theme="light|dark"` on the root. `styles.css` is one stylesheet driven by
+  CSS custom properties, and `theme.test.ts` measures the WCAG contrast of the
+  body text, the alert/issue styles and the disabled buttons in both palettes
+  (4.5:1 minimum).
+- **Share link** — *Copiar enlace para compartir* puts the rulebook **and** the
+  roster in the URL fragment, `#natillera=<base64url(JSON)>`, so one family can
+  send the document to another by WhatsApp. A page opened with that fragment
+  offers to apply it (nothing is replaced behind the user's back). Loading uses
+  the same validation split as the JSON importer: a structural problem throws, an
+  impossible value is reported per field and falls back to its default, and a bad
+  roster row is reported with its line. The JSON export stays.
+- **Action log** — an append-only local list (`frontend/src/audit.ts`, storage key
+  `natillera.audit.v1`) with one entry per action: `{id, at, actor, action,
+  detail, reason}`. It covers rulebook saves, seed loads, create, contribute,
+  collect, reorder and close (plus applying a share link), shows in a collapsible
+  panel and exports as JSON. It says on the page that it is **a book, not a
+  chain**: only this browser holds it and nothing outside it verifies it.
+
 ### One command
 
 ```bash
@@ -538,13 +575,14 @@ this page.
 
 The app reads the **root `.env`** — the same single configuration file as every
 other component (Vite is pointed at it with `envDir: ".."`, and only
-`VITE_`-prefixed keys reach the browser). Three keys:
+`VITE_`-prefixed keys reach the browser). The connection keys, plus the optional ones:
 
 | Variable | Meaning |
 |----------|---------|
 | `VITE_CARDANO_NETWORK` | `preview`, `preprod` or `mainnet`. The network the transactions are built for. Defaults to `preprod` when unset |
-| `VITE_PROVIDER_URL` | Blockfrost-compatible base URL for reads **and** submission. Takes precedence over the key below |
-| `VITE_PROVIDER_KEY` | Key for `VITE_PROVIDER_URL` when that endpoint authenticates with a header, which is how Demeter serves its current Blockfrost-compatible resources |
+| `VITE_PROVIDER_URL` | Blockfrost-compatible base URL for reads **and** submission. Takes precedence over the two shapes below |
+| `VITE_PROVIDER_KEY` | Key for `VITE_PROVIDER_URL` when that endpoint authenticates with a header, which is how Demeter serves its current Blockfrost-compatible resources. Sent **only** with an explicit `VITE_PROVIDER_URL` |
+| `VITE_PROVIDER_PROXY` | A read proxy that signs the provider call server-side and takes **no key** from the browser. Used when neither URL nor Demeter key is set, so a key never reaches the bundle |
 | `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
 | `VITE_NATILLERA_SEED` | Optional. Fallback seed UTxO (`<txHash>#<index>`) when this browser has not created a natillera; a created one is remembered under `natillera.seed.v1` and wins |
 | `VITE_DEMO_MNEMONIC` | Optional, testnet demo only. Enables *Usar la firma de demostración* when no CIP-30 wallet is installed. **Public in the bundle** — never a wallet with funds; the demo signer refuses mainnet |
@@ -570,6 +608,15 @@ VITE_DEMO_MNEMONIC=
 Two things worth stating plainly. First, anything `VITE_`-prefixed is compiled
 into the JavaScript the browser downloads, so treat that key as public: use a
 throwaway Demeter resource, not a secret shared with the off-chain commands.
+The read provider has three documented shapes, in this precedence order:
+`VITE_PROVIDER_URL` + optional `VITE_PROVIDER_KEY` (explicit endpoint),
+`DEMETER` derived from `VITE_DEMETER_API_KEY` (the key is the resource, the URL is
+derived), and `VITE_PROVIDER_PROXY` (a URL that authenticates on the server and
+needs no browser key). Only the first two put a key in the bundle; the proxy
+shape is the one to use when the key must stay private. There is no backend in
+this repository — the proxy is a deployment decision, not a file here — so the
+demo keeps working with the public, rate-limited Demeter resource.
+
 Second, the natillera is identified by its **seed UTxO** (the state-token policy
 is parameterised by it), so every screen asks for that one value;
 `VITE_NATILLERA_SEED` just saves typing it.

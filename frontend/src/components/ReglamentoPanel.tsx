@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { errorMessage, formatAda, shortKey } from "../format";
+import { translate, type MessageKey } from "../i18n";
+import { useLang, useT } from "../i18nReact";
 import {
   copToLovelace,
   formatCop,
@@ -29,15 +31,18 @@ import {
   REVIEW_STEP_INDEX,
   TOTAL_STEPS,
   defaultReglamento,
-  fieldSpec,
+  fieldHelp,
+  fieldLabel,
   fieldsOfGroup,
   formatFieldInput,
   formatFieldValue,
   isSaveable,
   minutesLeftFrom,
+  optionLabel,
   parseReglamento,
   saveReglamento,
   serializeReglamento,
+  unitLabel,
   validateReglamento,
   type FieldId,
   type FieldSpec,
@@ -46,10 +51,18 @@ import {
   type ReglamentoValue,
   type RejectedField,
 } from "../reglamento";
+import { parseShare, shareUrl } from "../share";
+
+type Translate = (key: MessageKey, params?: Readonly<Record<string, string | number>>) => string;
 
 /** What an import did, shown above the wizard until the next one. */
 type ImportStatus =
   | { kind: "applied"; rejected: readonly RejectedField[] }
+  | { kind: "failed"; message: string };
+
+/** What a share link did, shown above the wizard until the next one. */
+type ShareStatus =
+  | { kind: "applied"; members: number; rejected: readonly string[] }
   | { kind: "failed"; message: string };
 
 /** The fields worth a line on the review screen, in the order a family says them. */
@@ -67,14 +80,23 @@ const SUMMARY_FIELDS: readonly FieldId[] = [
 
 /** The step a field lives in, so an error can send the user back to it. */
 function stepOfField(id: FieldId): number {
-  const index = GROUP_ORDER.indexOf(fieldSpec(id).group);
+  const index = GROUP_ORDER.indexOf(fieldOfGroup(id));
   return index === -1 ? 0 : index;
 }
 
+function fieldOfGroup(id: FieldId): GroupId {
+  const group = GROUP_ORDER.find((candidate) =>
+    fieldsOfGroup(candidate).some((spec) => spec.id === id),
+  );
+  return group ?? "grupo";
+}
+
 /** "1 minuto" / "3 minutos" — the estimate is honest, so it is spelled out. */
-function minutesText(minutes: number): string {
-  if (minutes === 0) return "últimos toques";
-  return minutes === 1 ? "falta 1 minuto" : `faltan ${minutes} minutos`;
+function minutesText(minutes: number, t: Translate): string {
+  if (minutes === 0) return t("reglamento.minutes.zero");
+  return minutes === 1
+    ? t("reglamento.minutes.one")
+    : t("reglamento.minutes.many", { minutes });
 }
 
 /**
@@ -88,24 +110,23 @@ export function ReglamentoSummary({
   reglamento: Reglamento;
   onEdit: () => void;
 }) {
-  const result = validateReglamento(reglamento);
+  const t = useT();
+  const lang = useLang();
+  const result = validateReglamento(reglamento, lang);
   const errorCount = result.errors.length;
 
   return (
     <section className="card" aria-labelledby="reglamento-summary-heading">
       <header className="card-head">
-        <h2 id="reglamento-summary-heading">Reglamento</h2>
-        <p className="muted">
-          El reglamento de la natillera, guardado en este navegador. No vive en la cadena:
-          la cadena solo lleva socios, cuota, comisión y orden de turnos.
-        </p>
+        <h2 id="reglamento-summary-heading">{t("reglamento.summaryHeading")}</h2>
+        <p className="muted">{t("reglamento.summaryBlurb")}</p>
       </header>
 
       <dl className="facts">
         {SUMMARY_FIELDS.map((id) => (
           <div key={id}>
-            <dt>{fieldSpec(id).label}</dt>
-            <dd>{formatFieldValue(id, reglamento[id])}</dd>
+            <dt>{fieldLabel(id, lang)}</dt>
+            <dd>{formatFieldValue(id, reglamento[id], lang)}</dd>
           </div>
         ))}
       </dl>
@@ -114,16 +135,16 @@ export function ReglamentoSummary({
         <div className="banner danger" role="alert">
           <p>
             {errorCount === 1
-              ? "Hay un valor que la cadena no puede aceptar."
-              : `Hay ${errorCount} valores que la cadena no puede aceptar.`}{" "}
-            El reglamento no se guarda hasta corregirlos.
+              ? t("reglamento.errorOne")
+              : t("reglamento.errorMany", { count: errorCount })}{" "}
+            {t("reglamento.errorBlocks")}
           </p>
         </div>
       ) : null}
 
       {result.warnings.length > 0 ? (
         <div className="banner warn" role="status">
-          <p className="small">Advertencias — legales o prudenciales. No impiden guardar:</p>
+          <p className="small">{t("reglamento.warningsTitle")}</p>
           <ul className="issues">
             {result.warnings.map((issue) => (
               <li key={`${issue.fieldId}:${issue.message}`} className="issue warn">
@@ -135,7 +156,7 @@ export function ReglamentoSummary({
       ) : null}
 
       <button type="button" className="ghost" onClick={onEdit}>
-        Llenar el reglamento
+        {t("reglamento.fill")}
       </button>
     </section>
   );
@@ -148,8 +169,7 @@ export function ReglamentoSummary({
  * one-entry change in `reglamento.ts` and lands in the right step on its own.
  * What this component adds is the shape of the conversation — one block at a
  * time, a progress line that says how much is left, money in pesos, the roster
- * pasted in bulk, and a review in the family's own words before anything is
- * stored.
+ * pasted in bulk, a share link, and a review in the family's own words.
  */
 export function ReglamentoPanel({
   reglamento,
@@ -157,6 +177,7 @@ export function ReglamentoPanel({
   onChange,
   onMembersChange,
   onClose,
+  onSaved,
 }: {
   reglamento: Reglamento;
   seed: string | null;
@@ -164,14 +185,18 @@ export function ReglamentoPanel({
   /** Reports every accepted roster change, so the create form's line is live. */
   onMembersChange?: (members: Member[]) => void;
   onClose: () => void;
+  /** Reports a completed save so the page can add its audit entry. */
+  onSaved?: (members: readonly Member[]) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const [step, setStep] = useState(0);
   /** Text of the fields the user has touched, so a half-typed value survives. */
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [inputProblems, setInputProblems] = useState<Record<string, string>>({});
   const [rateText, setRateText] = useState("");
   const [rateProblem, setRateProblem] = useState<string | null>(null);
-  const [members, setMembers] = useState<Member[]>(() => loadMembers(seed));
+  const [members, setMembers] = useState<Member[]>(() => loadMembers(seed, undefined, lang));
   const [pasteText, setPasteText] = useState("");
   const [pendingRows, setPendingRows] = useState<MemberRow[] | null>(null);
   const [savedLine, setSavedLine] = useState<string | null>(null);
@@ -180,6 +205,9 @@ export function ReglamentoPanel({
   const [drawnLine, setDrawnLine] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const [importText, setImportText] = useState("");
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
+  const [shareLink, setShareLink] = useState("");
+  const [shareText, setShareText] = useState("");
   const [focusTarget, setFocusTarget] = useState<FieldId | "rate" | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   /** Nothing is written until the user actually changes something. */
@@ -188,13 +216,13 @@ export function ReglamentoPanel({
   /** The rate as a number, or `null` while the field is empty or unusable. */
   const rate: bigint | null = useMemo(() => {
     try {
-      return parseRate(rateText);
+      return parseRate(rateText, lang);
     } catch {
       return null;
     }
-  }, [rateText]);
+  }, [rateText, lang]);
 
-  const result = validateReglamento(reglamento);
+  const result = validateReglamento(reglamento, lang);
   const errorsByField = new Map<string, string[]>();
   for (const issue of result.errors) {
     errorsByField.set(issue.fieldId, [...(errorsByField.get(issue.fieldId) ?? []), issue.message]);
@@ -217,21 +245,21 @@ export function ReglamentoPanel({
   useEffect(() => {
     if (!touched.current) return;
     const timer = setTimeout(() => {
-      const stamp = new Date().toLocaleTimeString("es-CO", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      const stamp = new Date().toLocaleTimeString(
+        lang === "es" ? "es-CO" : "en-US",
+        { hour: "2-digit", minute: "2-digit" },
+      );
       try {
         saveReglamento(seed, reglamento);
         saveMembers(seed, members);
         if (rate !== null) saveRate(rate);
-        setSavedLine(`Borrador guardado en este navegador · ${stamp}`);
+        setSavedLine(t("reglamento.draftSaved", { time: stamp }));
       } catch (saveError) {
-        setSavedLine(`No se pudo guardar el borrador: ${errorMessage(saveError)}`);
+        setSavedLine(t("reglamento.draftFailed", { error: errorMessage(saveError) }));
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [reglamento, members, rate, seed]);
+  }, [reglamento, members, rate, seed, lang, t]);
 
   // Focus lands on the first problem after a failed save or a jump to a step.
   useEffect(() => {
@@ -268,7 +296,7 @@ export function ReglamentoPanel({
   /** Replace the whole rulebook from pasted or uploaded JSON. */
   const importFrom = (text: string): void => {
     try {
-      const parsed = parseReglamento(text);
+      const parsed = parseReglamento(text, lang);
       setTexts({});
       setInputProblems({});
       onChange(parsed.reglamento);
@@ -295,11 +323,12 @@ export function ReglamentoPanel({
       if (rate !== null) saveRate(rate);
       setStatus(
         members.length > 0
-          ? `Reglamento guardado en este navegador, con ${members.length} socios en la lista.`
-          : "Reglamento guardado en este navegador.",
+          ? t("reglamento.savedWithMembers", { count: members.length })
+          : t("reglamento.saved"),
       );
+      onSaved?.(members);
     } catch (saveError) {
-      setStatus(`No se pudo guardar: ${errorMessage(saveError)}`);
+      setStatus(t("reglamento.saveFailed", { error: errorMessage(saveError) }));
     }
   };
 
@@ -311,13 +340,57 @@ export function ReglamentoPanel({
     anchor.download = "reglamento-natillera.json";
     anchor.click();
     URL.revokeObjectURL(url);
-    setStatus("Reglamento exportado como reglamento-natillera.json.");
+    setStatus(t("reglamento.exported"));
+  };
+
+  const copyShareLink = (): void => {
+    const link = shareUrl(window.location.href, reglamento, members);
+    setShareLink(link);
+    const clipboard = (navigator as { clipboard?: { writeText?: (text: string) => Promise<void> } })
+      .clipboard;
+    if (clipboard?.writeText === undefined) {
+      setStatus(t("share.copyFailed"));
+      return;
+    }
+    void clipboard
+      .writeText(link)
+      .then(() => setStatus(t("share.copied")))
+      .catch(() => setStatus(t("share.copyFailed")));
+  };
+
+  /** Load a link a family sent: same validation as the JSON importer, plus rows. */
+  const loadShare = (text: string): void => {
+    try {
+      const loaded = parseShare(text, lang);
+      setTexts({});
+      setInputProblems({});
+      onChange(loaded.reglamento);
+      setMembers(loaded.members);
+      saveMembers(seed, loaded.members);
+      onMembersChange?.(loaded.members);
+      setShareStatus({
+        kind: "applied",
+        members: loaded.members.length,
+        rejected: [
+          ...loaded.rejectedFields.map(
+            (entry) => `${entry.fieldId} — ${entry.reason}`,
+          ),
+          ...loaded.rejectedRows.map((entry) =>
+            t("share.memberProblem", { line: entry.line, problem: entry.reason }),
+          ),
+        ],
+      });
+      setStatus(null);
+    } catch (shareError) {
+      setShareStatus({ kind: "failed", message: errorMessage(shareError) });
+    }
   };
 
   const reset = (): void => {
     setTexts({});
     setInputProblems({});
     setImportStatus(null);
+    setShareStatus(null);
     setStatus(null);
     setPendingRows(null);
     onChange(defaultReglamento());
@@ -346,10 +419,7 @@ export function ReglamentoPanel({
       return;
     }
     if (drawn.length === 0) {
-      setStatus(
-        "No hay ningún socio con llave en la lista: sin llaves no hay turnos que sortear. " +
-          "Pegue las llaves en la cuarta columna.",
-      );
+      setStatus(t("roster.drawNone"));
       return;
     }
     setDrawnLine(
@@ -357,9 +427,8 @@ export function ReglamentoPanel({
     );
     setStatus(
       drawn.length < MIN_MEMBERS_ON_CHAIN
-        ? `Sorteamos ${String(drawn.length)} socio(s) con llave. Una natillera necesita al menos ` +
-            `${String(MIN_MEMBERS_ON_CHAIN)} socios con llave.`
-        : "Orden sorteado y guardado en la lista: la lista quedó en el orden de los turnos.",
+        ? t("roster.drawShort", { drawn: drawn.length, min: MIN_MEMBERS_ON_CHAIN })
+        : t("roster.drawSaved"),
     );
     applyRoster(applyDrawnOrder(members, drawn));
   };
@@ -383,7 +452,7 @@ export function ReglamentoPanel({
           keyHash: patch.keyHash ?? row.keyHash ?? "",
           problem: null,
         };
-        const problem = validateMember(edited, [...members, ...others]);
+        const problem = validateMember(edited, [...members, ...others], lang);
         if (problem === null) others.push(edited);
         return { ...edited, problem };
       });
@@ -395,7 +464,7 @@ export function ReglamentoPanel({
       setPendingRows([]);
       return;
     }
-    setPendingRows(parseMembers(pasteText));
+    setPendingRows(parseMembers(pasteText, lang));
   };
 
   const addPending = (): void => {
@@ -416,15 +485,19 @@ export function ReglamentoPanel({
     setDrawnLine(null);
     setStatus(
       clean.length === 1
-        ? "Se agregó 1 socio a la lista."
-        : `Se agregaron ${clean.length} socios a la lista.`,
+        ? t("roster.addedOne")
+        : t("roster.addedMany", { count: clean.length }),
     );
   };
 
   const group = GROUP_ORDER[step];
   const isReview = step === REVIEW_STEP_INDEX;
   const groupOfStep: GroupId | null = group ?? null;
-  const stepTitle = isReview ? "Revisión" : groupOfStep === null ? "" : GROUP_STEP_TITLES[groupOfStep];
+  const stepTitle = isReview
+    ? t("group.review.step")
+    : groupOfStep === null
+      ? ""
+      : t(GROUP_STEP_TITLES[groupOfStep]);
   const minutes = minutesLeftFrom(step);
   const hasAmountField =
     groupOfStep !== null && fieldsOfGroup(groupOfStep).some((spec) => spec.kind === "amount");
@@ -446,21 +519,18 @@ export function ReglamentoPanel({
   return (
     <section className="card wizard" aria-labelledby="reglamento-heading">
       <header className="card-head">
-        <h2 id="reglamento-heading">Reglamento de la natillera</h2>
-        <p className="muted">
-          Cinco pasos cortos y una revisión final. Puede devolverse cuando quiera: nada de lo
-          que escriba se pierde.
-        </p>
+        <h2 id="reglamento-heading">{t("reglamento.heading")}</h2>
+        <p className="muted">{t("reglamento.blurb")}</p>
       </header>
 
       <div className="progress">
         <p className="step-counter" aria-live="polite">
           <strong>
-            Paso {step + 1} de {TOTAL_STEPS}
+            {t("reglamento.stepCounter", { step: step + 1, total: TOTAL_STEPS })}
           </strong>{" "}
-          · {minutesText(minutes)}
+          · {minutesText(minutes, t)}
         </p>
-        <ol className="step-dots" aria-label="Pasos del reglamento">
+        <ol className="step-dots" aria-label={t("reglamento.stepsLabel")}>
           {GROUP_ORDER.map((id, index) => (
             <li
               key={id}
@@ -469,7 +539,7 @@ export function ReglamentoPanel({
             >
               <button type="button" className="step-jump" onClick={() => goTo(index)}>
                 <span aria-hidden="true">{index + 1}</span>
-                <span className="step-name">{GROUP_STEP_TITLES[id]}</span>
+                <span className="step-name">{t(GROUP_STEP_TITLES[id])}</span>
               </button>
             </li>
           ))}
@@ -479,17 +549,22 @@ export function ReglamentoPanel({
           >
             <button type="button" className="step-jump" onClick={() => goTo(REVIEW_STEP_INDEX)}>
               <span aria-hidden="true">{TOTAL_STEPS}</span>
-              <span className="step-name">Revisión</span>
+              <span className="step-name">{t("group.review.step")}</span>
             </button>
           </li>
         </ol>
         <h3 className="step-title">
-          {isReview ? "Revisión — así queda su natillera" : `${String(step + 1)}. ${stepTitle}`}
+          {isReview
+            ? t("group.review.title")
+            : t("reglamento.stepTitle", { step: step + 1, title: stepTitle })}
         </h3>
         <p className="muted small">
           {isReview
-            ? "Lea esto en voz alta: si suena a la natillera que quiere, guárdela."
-            : `${groupOfStep === null ? "" : `${GROUP_LABELS[groupOfStep]}. `}Este paso toma unos ${GROUP_MINUTES[groupOfStep ?? "grupo"]} minutos. Escriba lo que sepa; puede volver.`}
+            ? t("reglamento.reviewBlurb")
+            : t("reglamento.stepBlurb", {
+                group: groupOfStep === null ? "" : t(GROUP_LABELS[groupOfStep]),
+                minutes: GROUP_MINUTES[groupOfStep ?? "grupo"],
+              })}
         </p>
       </div>
 
@@ -500,16 +575,40 @@ export function ReglamentoPanel({
       ) : (
         <div className="banner ok" role="status">
           <p>
-            Reglamento importado.
+            {t("reglamento.imported")}
             {importStatus.rejected.length === 0
-              ? " Todos sus valores se aceptaron."
-              : ` Se ignoraron ${importStatus.rejected.length} valor(es):`}
+              ? t("reglamento.importedAll")
+              : t("reglamento.importedIgnored", { count: importStatus.rejected.length })}
           </p>
           {importStatus.rejected.length === 0 ? null : (
             <ul className="issues">
               {importStatus.rejected.map((entry) => (
                 <li key={entry.fieldId} className="issue warn">
                   <code>{entry.fieldId}</code> — {entry.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {shareStatus === null ? null : shareStatus.kind === "failed" ? (
+        <div className="banner danger" role="alert">
+          <p>{shareStatus.message}</p>
+        </div>
+      ) : (
+        <div className="banner ok" role="status">
+          <p>
+            {t("share.loaded", { members: shareStatus.members })}
+            {shareStatus.rejected.length === 0
+              ? ""
+              : t("share.rejected", { count: shareStatus.rejected.length })}
+          </p>
+          {shareStatus.rejected.length === 0 ? null : (
+            <ul className="issues">
+              {shareStatus.rejected.map((reason) => (
+                <li key={reason} className="issue warn">
+                  {reason}
                 </li>
               ))}
             </ul>
@@ -534,16 +633,16 @@ export function ReglamentoPanel({
             {hasAmountField ? (
               <div className="rate-box">
                 <label className="field field-inline" htmlFor="reglamento-tasa">
-                  <span>Tasa de cambio: pesos por 1 ADA</span>
+                  <span>{t("reglamento.rateLabel")}</span>
                   <input
                     id="reglamento-tasa"
                     inputMode="numeric"
                     value={rateText}
-                    placeholder="4.500"
+                    placeholder={t("reglamento.ratePlaceholder")}
                     onChange={(event) => {
                       setRateText(event.target.value);
                       try {
-                        parseRate(event.target.value);
+                        parseRate(event.target.value, lang);
                         setRateProblem(null);
                       } catch (rateError) {
                         setRateProblem(errorMessage(rateError));
@@ -553,8 +652,8 @@ export function ReglamentoPanel({
                 </label>
                 <p className="muted small">
                   {rate === null
-                    ? "Escríbala usted: la tasa cambia y esta app no la inventa. Con ella pasamos sus pesos a ADA, que es lo que guarda la cadena."
-                    : `Con 1 ADA a ${formatCop(rate)} pesos, así se ven los montos de este paso.`}
+                    ? t("reglamento.rateEmpty")
+                    : t("reglamento.rateSet", { rate: formatCop(rate) })}
                 </p>
                 {rateProblem === null ? null : <p className="issue error">{rateProblem}</p>}
               </div>
@@ -589,7 +688,7 @@ export function ReglamentoPanel({
 
             {groupOfStep === null ? null : (
               <fieldset className="group">
-                <legend>{GROUP_LABELS[groupOfStep]}</legend>
+                <legend>{t(GROUP_LABELS[groupOfStep])}</legend>
                 <div className="group-body">
                   {fieldsOfGroup(groupOfStep).map((spec) => {
                     const id = spec.id as FieldId;
@@ -617,36 +716,36 @@ export function ReglamentoPanel({
 
         <div className="wizard-nav">
           <button type="button" className="ghost" onClick={() => goTo(step - 1)} disabled={step === 0}>
-            Anterior
+            {t("reglamento.previous")}
           </button>
           <button type="submit">
-            {isReview ? "Guardar el reglamento" : "Siguiente"}
+            {isReview ? t("reglamento.save") : t("reglamento.next")}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
-            Cerrar
+            {t("reglamento.close")}
           </button>
         </div>
       </form>
 
       <p className={isSaveable(result) ? "muted small" : "reason"} role="status">
         {isSaveable(result)
-          ? savedLine ?? "Se guarda solo mientras escribe: no hay botón que se pueda olvidar."
-          : "Hay valores que la cadena no puede aceptar. Se marcan en rojo en su paso; las advertencias no impiden guardar."}
+          ? savedLine ?? t("reglamento.autosave")
+          : t("reglamento.blocked")}
       </p>
       {status === null ? null : <p className="muted small">{status}</p>}
 
       {isReview ? (
         <details className="tools">
-          <summary>Más opciones del reglamento</summary>
+          <summary>{t("reglamento.tools")}</summary>
           <div className="row">
             <button type="button" className="ghost" onClick={exportJson} disabled={!isSaveable(result)}>
-              Exportar JSON
+              {t("reglamento.export")}
             </button>
             <button type="button" className="ghost" onClick={() => fileInput.current?.click()}>
-              Importar archivo JSON
+              {t("reglamento.importFile")}
             </button>
             <button type="button" className="ghost" onClick={reset}>
-              Volver a los valores por defecto
+              {t("reglamento.reset")}
             </button>
           </div>
           <input
@@ -662,12 +761,12 @@ export function ReglamentoPanel({
             }}
           />
           <label className="field">
-            <span>O pegue aquí un reglamento exportado</span>
+            <span>{t("reglamento.pasteLabel")}</span>
             <textarea
               rows={4}
               value={importText}
               spellCheck={false}
-              placeholder='{"format":"natillera-reglamento","version":1,"reglamento":{…}}'
+              placeholder={t("reglamento.pastePlaceholder")}
               onChange={(event) => setImportText(event.target.value)}
             />
           </label>
@@ -677,7 +776,38 @@ export function ReglamentoPanel({
             disabled={importText.trim() === ""}
             onClick={() => importFrom(importText)}
           >
-            Importar desde el texto
+            {t("reglamento.importText")}
+          </button>
+
+          <div className="row">
+            <button type="button" className="ghost" onClick={copyShareLink}>
+              {t("share.button")}
+            </button>
+          </div>
+          <label className="field">
+            <span>{t("share.label")}</span>
+            <input
+              readOnly
+              value={shareLink}
+              onFocus={(event) => event.currentTarget.select()}
+              placeholder={t("share.label")}
+            />
+          </label>
+          <label className="field">
+            <span>{t("share.loadLabel")}</span>
+            <input
+              value={shareText}
+              spellCheck={false}
+              onChange={(event) => setShareText(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="ghost"
+            disabled={shareText.trim() === ""}
+            onClick={() => loadShare(shareText)}
+          >
+            {t("share.loadButton")}
           </button>
         </details>
       ) : null}
@@ -713,8 +843,12 @@ function RuleField({
   onCommit: (value: ReglamentoValue) => void;
   onProblem: (problem: string | null) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const id = `reglamento-${spec.id}`;
+  const label = fieldLabel(spec.id as FieldId, lang);
   const amount = spec.kind === "amount";
+  const unit = unitLabel(spec, lang);
   const shown =
     text ??
     (amount
@@ -727,14 +861,12 @@ function RuleField({
       const cop = digits === "" ? 0n : BigInt(digits);
       onText(formatCop(cop));
       if (rate === null) {
-        onProblem(
-          "Escriba primero la tasa de cambio (pesos por 1 ADA): sin ella no se puede pasar esta cifra a ADA.",
-        );
+        onProblem(t("reglamento.rateFirst"));
         return;
       }
-      const lovelace = copToLovelace(cop, rate);
+      const lovelace = copToLovelace(cop, rate, lang);
       if (lovelace > BigInt(Number.MAX_SAFE_INTEGER)) {
-        onProblem(`${spec.label}: el monto es demasiado grande para la cadena.`);
+        onProblem(t("reglamento.amountTooBig", { label }));
         return;
       }
       onProblem(null);
@@ -744,7 +876,7 @@ function RuleField({
     try {
       onText(raw);
       onProblem(null);
-      onCommit(parseInput(spec, raw));
+      onCommit(parseInput(spec, raw, lang));
     } catch (parseError) {
       onText(raw);
       onProblem(errorMessage(parseError));
@@ -764,11 +896,11 @@ function RuleField({
             aria-describedby={describedBy}
             onChange={(event) => onCommit(event.target.checked)}
           />
-          <span>{spec.label}</span>
+          <span>{label}</span>
         </label>
       ) : (
         <label className="field" htmlFor={id}>
-          <span>{spec.label}</span>
+          <span>{label}</span>
           {spec.kind === "select" ? (
             <select
               id={id}
@@ -778,7 +910,7 @@ function RuleField({
             >
               {(spec.options ?? []).map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {optionLabel(option, lang)}
                 </option>
               ))}
             </select>
@@ -791,7 +923,7 @@ function RuleField({
               inputMode={
                 amount ? "numeric" : spec.kind === "percent" ? "decimal" : spec.kind === "integer" ? "numeric" : undefined
               }
-              placeholder={amount ? "45.000" : spec.unit === undefined ? undefined : spec.unit}
+              placeholder={amount ? t("reglamento.amountPlaceholder") : unit}
               onChange={(event) => commitText(event.target.value)}
             />
           )}
@@ -801,7 +933,7 @@ function RuleField({
       {amount ? <AmountHint lovelace={numberOf(value)} rate={rate} /> : null}
 
       <p className="muted small" id={`${id}-ayuda`}>
-        {spec.help}
+        {fieldHelp(spec.id as FieldId, lang)}
       </p>
       {localProblem === undefined ? null : (
         <p className="issue error" id={`${id}-problema`}>
@@ -835,18 +967,21 @@ function amountText(value: ReglamentoValue, rate: bigint | null): string {
 
 /** The money line under an amount field: pesos in, ADA and lovelace out. */
 function AmountHint({ lovelace, rate }: { lovelace: number; rate: bigint | null }) {
+  const t = useT();
+  const lang = useLang();
   if (rate === null) {
     return (
       <p className="muted small amount-hint">
-        Guardado: {formatAda(BigInt(lovelace))}. Escriba la tasa de cambio para verlo y
-        editarlo en pesos.
+        {t("reglamento.rateHint", { amount: formatAda(BigInt(lovelace)) })}
       </p>
     );
   }
   return (
     <p className="amount-hint" aria-live="polite">
       = <strong>{formatAda(BigInt(lovelace))}</strong>{" "}
-      <span className="muted small">({formatCop(BigInt(lovelace))} lovelace)</span>
+      <span className="muted small">
+        ({formatCop(BigInt(lovelace))} {translate(lang, "reglamento.lovelace")})
+      </span>
     </p>
   );
 }
@@ -884,6 +1019,7 @@ function RosterCapture({
   onDropRow: (line: number) => void;
   onRemoveMember: (index: number) => void;
 }) {
+  const t = useT();
   const clean = pendingRows?.filter((row) => row.problem === null).length ?? 0;
   const broken = (pendingRows?.length ?? 0) - clean;
   const withKeys = membersWithKeys(members).length;
@@ -891,60 +1027,51 @@ function RosterCapture({
   return (
     <div className="roster">
       <label className="field" htmlFor="reglamento-lista">
-        <span>Pegue la lista de socios</span>
+        <span>{t("roster.pasteLabel")}</span>
         <textarea
           id="reglamento-lista"
           rows={5}
           value={pasteText}
           spellCheck={false}
-          placeholder={
-            "Un nombre por línea, o Nombre, cédula, teléfono, llave\n" +
-            "Ana Gómez, 12345678, 3001234567, 4f6b… (56 hex)\n" +
-            "Beto Ruiz; 87654321; 3109876543"
-          }
+          placeholder={t("roster.placeholder")}
           onChange={(event) => onPasteText(event.target.value)}
         />
       </label>
-      <p className="muted small">
-        Sirve lo que ya tiene: una línea por persona, o las columnas separadas por coma,
-        punto y coma o tabulación (así se pega desde Excel o WhatsApp). La cuarta columna es
-        la llave del socio: 56 caracteres hexadecimales. Un socio sin llave queda como socio
-        del libro y no puede usarse en la cadena.
-      </p>
+      <p className="muted small">{t("roster.help")}</p>
       <div className="row">
         <button type="button" onClick={onRead} disabled={pasteText.trim() === ""}>
-          Leer la lista
+          {t("roster.read")}
         </button>
         {pendingRows === null ? null : (
           <>
             <button type="button" onClick={onAdd} disabled={clean === 0}>
-              Agregar {clean === 1 ? "1 socio" : `${clean} socios`}
+              {clean === 1 ? t("roster.addOne") : t("roster.addMany", { count: clean })}
             </button>
             <button type="button" className="ghost" onClick={onDropPending}>
-              Descartar el texto
+              {t("roster.discard")}
             </button>
           </>
         )}
       </div>
 
       {pendingRows === null ? null : pendingRows.length === 0 ? (
-        <p className="reason">No se leyó ningún socio: revise que cada línea tenga un nombre.</p>
+        <p className="reason">{t("roster.emptyPaste")}</p>
       ) : (
         <>
           <p className="muted small">
-            {clean === 1 ? "1 socio listo para agregar" : `${clean} socios listos para agregar`}
-            {broken === 0 ? "." : `; ${broken} con algo por corregir.`}
+            {clean === 1 ? t("roster.readyOne") : t("roster.readyMany", { count: clean })}
+            {broken === 0 ? "." : t("roster.readyBroken", { count: broken })}
           </p>
           <table className="members">
-            <caption className="muted small">Lo que se entendió de su lista</caption>
+            <caption className="muted small">{t("roster.previewCaption")}</caption>
             <thead>
               <tr>
-                <th scope="col">Línea</th>
-                <th scope="col">Nombre</th>
-                <th scope="col">Cédula</th>
-                <th scope="col">Teléfono</th>
-                <th scope="col">Llave (56 hex)</th>
-                <th scope="col">Estado</th>
+                <th scope="col">{t("roster.col.line")}</th>
+                <th scope="col">{t("roster.col.name")}</th>
+                <th scope="col">{t("roster.col.cedula")}</th>
+                <th scope="col">{t("roster.col.phone")}</th>
+                <th scope="col">{t("roster.col.key")}</th>
+                <th scope="col">{t("roster.col.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -953,14 +1080,14 @@ function RosterCapture({
                   <td>{row.line}</td>
                   <td>
                     <input
-                      aria-label={`Nombre de la línea ${String(row.line)}`}
+                      aria-label={t("roster.aria.name", { line: row.line })}
                       value={row.name}
                       onChange={(event) => onEditRow(row.line, { name: event.target.value })}
                     />
                   </td>
                   <td>
                     <input
-                      aria-label={`Cédula de la línea ${String(row.line)}`}
+                      aria-label={t("roster.aria.cedula", { line: row.line })}
                       inputMode="numeric"
                       value={row.cedula}
                       onChange={(event) => onEditRow(row.line, { cedula: event.target.value })}
@@ -968,7 +1095,7 @@ function RosterCapture({
                   </td>
                   <td>
                     <input
-                      aria-label={`Teléfono de la línea ${String(row.line)}`}
+                      aria-label={t("roster.aria.phone", { line: row.line })}
                       inputMode="tel"
                       value={row.phone}
                       onChange={(event) => onEditRow(row.line, { phone: event.target.value })}
@@ -976,21 +1103,21 @@ function RosterCapture({
                   </td>
                   <td>
                     <input
-                      aria-label={`Llave de la línea ${String(row.line)}`}
+                      aria-label={t("roster.aria.key", { line: row.line })}
                       spellCheck={false}
                       value={row.keyHash ?? ""}
-                      placeholder="opcional"
+                      placeholder={t("roster.optional")}
                       onChange={(event) => onEditRow(row.line, { keyHash: event.target.value })}
                     />
                   </td>
                   <td>
                     {row.problem === null ? (
-                      <span className="yes">Listo</span>
+                      <span className="yes">{t("roster.ready")}</span>
                     ) : (
                       <>
                         <span className="issue error">{row.problem}</span>{" "}
                         <button type="button" className="ghost small-button" onClick={() => onDropRow(row.line)}>
-                          Quitar
+                          {t("roster.remove")}
                         </button>
                       </>
                     )}
@@ -1003,35 +1130,33 @@ function RosterCapture({
       )}
 
       <h4 className="roster-title">
-        Socios en la lista: {members.length}
-        {" · "}con llave: {withKeys}
+        {t("roster.listTitle", { total: members.length })}
+        {" · "}
+        {t("roster.listKeys", { withKey: withKeys })}
       </h4>
       <div className="row">
         <button type="button" className="ghost" onClick={onDraw} disabled={withKeys === 0}>
-          Sortear el orden de los turnos
+          {t("roster.draw")}
         </button>
-        <span className="muted small">
-          Solo entran al sorteo los socios con llave: el orden de los turnos es una regla que
-          el contrato sí verifica.
-        </span>
+        <span className="muted small">{t("roster.drawNote")}</span>
       </div>
       {drawnLine === null ? null : (
         <p className="muted small" role="status">
-          Orden sorteado: {drawnLine}
+          {t("roster.drawn", { order: drawnLine })}
         </p>
       )}
       {members.length === 0 ? (
-        <p className="muted small">Todavía no hay socios. Pegue la lista o escriba el número abajo.</p>
+        <p className="muted small">{t("roster.noMembers")}</p>
       ) : (
         <table className="members">
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th scope="col">Nombre</th>
-              <th scope="col">Cédula</th>
-              <th scope="col">Teléfono</th>
-              <th scope="col">Llave</th>
-              <th scope="col">Orden</th>
+              <th scope="col">{t("roster.col.name")}</th>
+              <th scope="col">{t("roster.col.cedula")}</th>
+              <th scope="col">{t("roster.col.phone")}</th>
+              <th scope="col">{t("roster.col.key")}</th>
+              <th scope="col">{t("roster.col.order")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1041,11 +1166,11 @@ function RosterCapture({
                 <tr key={`${member.name}:${String(index)}`}>
                   <td>{index + 1}</td>
                   <td>{member.name}</td>
-                  <td>{member.cedula === "" ? "—" : member.cedula}</td>
-                  <td>{member.phone === "" ? "—" : member.phone}</td>
+                  <td>{member.cedula === "" ? t("state.none") : member.cedula}</td>
+                  <td>{member.phone === "" ? t("state.none") : member.phone}</td>
                   <td title={keyHash === "" ? undefined : keyHash}>
                     {keyHash === "" ? (
-                      <span className="muted small">Sin llave (socio del libro)</span>
+                      <span className="muted small">{t("roster.noKey")}</span>
                     ) : (
                       <code>{shortKey(keyHash, 8, 6)}</code>
                     )}
@@ -1056,7 +1181,7 @@ function RosterCapture({
                       className="ghost small-button"
                       onClick={() => onRemoveMember(index)}
                     >
-                      Quitar
+                      {t("roster.remove")}
                     </button>
                   </td>
                 </tr>
@@ -1086,6 +1211,8 @@ function ReviewScreen({
   result: ReturnType<typeof validateReglamento>;
   onGoToField: (id: FieldId) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const socios = numberOf(reglamento.socios);
   const cuota = numberOf(reglamento.cuota);
   const pozo = BigInt(cuota) * BigInt(socios);
@@ -1095,30 +1222,42 @@ function ReviewScreen({
   const prestamos = reglamento.prestamosHabilitados === true;
 
   const pesos = (lovelace: bigint): string =>
-    rate === null ? formatAda(lovelace) : `${formatCop(lovelaceToCop(lovelace, rate))} pesos`;
+    rate === null
+      ? formatAda(lovelace)
+      : `${formatCop(lovelaceToCop(lovelace, rate, lang))} ${t("review.pesos")}`;
 
   const mora =
     multaPorDia > 0
-      ? `${pesos(BigInt(multaPorDia))} por cada día de atraso, después de ${String(diasDeGracia)} día(s) de gracia`
+      ? t("review.moraFixed", {
+          amount: pesos(BigInt(multaPorDia)),
+          days: diasDeGracia,
+        })
       : multaPorcentaje > 0
-        ? `${formatFieldValue("multaPorcentajeCuota", multaPorcentaje)} de la cuota, después de ${String(diasDeGracia)} día(s) de gracia`
-        : "Sin multa por mora";
+        ? t("review.moraPercent", {
+            percent: formatFieldValue("multaPorcentajeCuota", multaPorcentaje, lang),
+            days: diasDeGracia,
+          })
+        : t("review.moraNone");
 
   const prestamo = prestamos
-    ? `Sí: ${selectLabel("limitePrestamo", reglamento.limitePrestamo)}, a ${
-        reglamento.tasaInteresMensual === 0
-          ? "sin interés"
-          : `${formatFieldValue("tasaInteresMensual", reglamento.tasaInteresMensual)} mensual`
-      }`
-    : "No: el pozo solo se reparte por turnos";
+    ? t("review.loanYes", {
+        limit: selectLabel("limitePrestamo", reglamento.limitePrestamo, lang),
+        rate:
+          reglamento.tasaInteresMensual === 0
+            ? t("review.loanNoInterest")
+            : t("review.loanRate", {
+                rate: formatFieldValue("tasaInteresMensual", reglamento.tasaInteresMensual, lang),
+              }),
+      })
+    : t("review.loanNo");
 
-  const frecuencia = selectLabel("frecuencia", reglamento.frecuencia).toLowerCase();
+  const frecuencia = selectLabel("frecuencia", reglamento.frecuencia, lang).toLowerCase();
 
   return (
     <div className="review">
       <dl className="facts review-facts">
         <div>
-          <dt>Socios</dt>
+          <dt>{t("review.socios")}</dt>
           <dd>
             {members.length > 0
               ? `${String(members.length)} (${members.slice(0, 3).map((member) => member.name).join(", ")}${members.length > 3 ? "…" : ""})`
@@ -1126,86 +1265,95 @@ function ReviewScreen({
           </dd>
         </div>
         <div>
-          <dt>Cuota por socio, por ronda</dt>
+          <dt>{t("review.cuota")}</dt>
           <dd>
             {pesos(BigInt(cuota))}
             {rate === null ? null : <span className="muted small"> ({formatAda(BigInt(cuota))})</span>}
           </dd>
         </div>
         <div>
-          <dt>Pozo de cada ronda</dt>
+          <dt>{t("review.pozo")}</dt>
           <dd>
             {pesos(pozo)}
             {rate === null ? null : <span className="muted small"> ({formatAda(pozo)})</span>}
           </dd>
         </div>
         <div>
-          <dt>Cada cuánto se paga</dt>
+          <dt>{t("review.frequency")}</dt>
           <dd>
-            {selectLabel("frecuencia", reglamento.frecuencia)}, día{" "}
-            {String(numberOf(reglamento.diaDePago))} de cada mes
+            {t("review.frequencyValue", {
+              frequency: selectLabel("frecuencia", reglamento.frecuencia, lang),
+              day: numberOf(reglamento.diaDePago),
+            })}
           </dd>
         </div>
         <div>
-          <dt>Turno</dt>
+          <dt>{t("review.turn")}</dt>
           <dd>
-            {selectLabel("modalidad", reglamento.modalidad)}: un socio se lleva el pozo por
-            ronda
+            {t("review.turnValue", {
+              modality: selectLabel("modalidad", reglamento.modalidad, lang),
+            })}
           </dd>
         </div>
         <div>
-          <dt>Mora</dt>
+          <dt>{t("review.mora")}</dt>
           <dd>{mora}</dd>
         </div>
         <div>
-          <dt>Comisión del organizador</dt>
-          <dd>{formatFieldValue("comisionBps", reglamento.comisionBps)} del pozo</dd>
+          <dt>{t("review.commission")}</dt>
+          <dd>
+            {t("review.commissionValue", {
+              value: formatFieldValue("comisionBps", reglamento.comisionBps, lang),
+            })}
+          </dd>
         </div>
         <div>
-          <dt>Préstamos</dt>
+          <dt>{t("review.loans")}</dt>
           <dd>{prestamo}</dd>
         </div>
         <div>
-          <dt>Tasa de usura que usted declaró</dt>
-          <dd>{formatFieldValue("tasaUsuraReferencia", reglamento.tasaUsuraReferencia)}</dd>
+          <dt>{t("review.usury")}</dt>
+          <dd>{formatFieldValue("tasaUsuraReferencia", reglamento.tasaUsuraReferencia, lang)}</dd>
         </div>
         <div>
-          <dt>Ciclo</dt>
+          <dt>{t("review.cycle")}</dt>
           <dd>
-            Del {String(reglamento.fechaInicio)} al {String(reglamento.fechaCierre)}
+            {t("review.cycleValue", {
+              start: String(reglamento.fechaInicio),
+              end: String(reglamento.fechaCierre),
+            })}
           </dd>
         </div>
         <div>
-          <dt>Reparto de utilidades</dt>
-          <dd>{selectLabel("repartoUtilidades", reglamento.repartoUtilidades)}</dd>
+          <dt>{t("review.sharing")}</dt>
+          <dd>{selectLabel("repartoUtilidades", reglamento.repartoUtilidades, lang)}</dd>
         </div>
         <div>
-          <dt>Retiro anticipado</dt>
+          <dt>{t("review.early")}</dt>
           <dd>
-            {reglamento.permiteRetiroAnticipado === true
-              ? "Sí, con paz y salvo del deudor si el socio es fiador"
-              : "No se permite"}
+            {reglamento.permiteRetiroAnticipado === true ? t("review.earlyYes") : t("review.earlyNo")}
           </dd>
         </div>
         <div>
-          <dt>Tasa de cambio usada</dt>
+          <dt>{t("review.rate")}</dt>
           <dd>
             {rate === null
-              ? "Sin tasa: los montos se leen en ADA"
-              : `1 ADA = ${formatCop(rate)} pesos`}
+              ? t("review.rateNone")
+              : t("review.rateValue", { rate: formatCop(rate) })}
           </dd>
         </div>
       </dl>
-      <p className="muted small">
-        La cuota se paga {frecuencia}; la cadena guarda la cuota y la comisión, y el resto es
-        el acuerdo del grupo.
-      </p>
+      <p className="muted small">{t("reglamento.reviewFooter", { frequency: frecuencia })}</p>
 
       {result.errors.length > 0 ? (
         <div className="banner danger" role="alert">
           <p>
-            Falta corregir {result.errors.length === 1 ? "un valor" : `${String(result.errors.length)} valores`}{" "}
-            antes de guardar:
+            {t("reglamento.reviewErrors", {
+              count:
+                result.errors.length === 1
+                  ? t("reglamento.reviewErrorOne")
+                  : t("reglamento.reviewErrorMany", { count: result.errors.length }),
+            })}
           </p>
           <ul className="issues">
             {result.errors.map((issue) => (
@@ -1216,7 +1364,7 @@ function ReviewScreen({
                   className="ghost small-button"
                   onClick={() => onGoToField(issue.fieldId)}
                 >
-                  Corregir
+                  {t("reglamento.errorPrefix")}
                 </button>
               </li>
             ))}
@@ -1226,10 +1374,7 @@ function ReviewScreen({
 
       {result.warnings.length > 0 ? (
         <div className="banner warn" role="status">
-          <p className="small">
-            Advertencias — legales o prudenciales. No impiden guardar; decida usted si las
-            acepta:
-          </p>
+          <p className="small">{t("reglamento.reviewWarnings")}</p>
           <ul className="issues">
             {result.warnings.map((issue) => (
               <li key={`${issue.fieldId}:${issue.message}`} className="issue warn">
@@ -1239,23 +1384,26 @@ function ReviewScreen({
                   className="ghost small-button"
                   onClick={() => onGoToField(issue.fieldId)}
                 >
-                  Revisar
+                  {t("reglamento.reviewPrefix")}
                 </button>
               </li>
             ))}
           </ul>
         </div>
       ) : (
-        <p className="muted small">Sin advertencias: el reglamento está completo y es posible.</p>
+        <p className="muted small">{t("reglamento.reviewNoWarnings")}</p>
       )}
     </div>
   );
 }
 
-/** The Spanish label of a `select` value, or the raw value if it is unknown. */
-function selectLabel(id: FieldId, value: ReglamentoValue): string {
-  const options = fieldSpec(id).options ?? [];
-  return options.find((option) => option.value === value)?.label ?? String(value);
+/** A `select` value's label in one language, or the raw value if unknown. */
+function selectLabel(id: FieldId, value: ReglamentoValue, lang: ReturnType<typeof useLang>): string {
+  const options = fieldsOfGroup(fieldOfGroup(id))
+    .find((spec) => spec.id === id)
+    ?.options ?? [];
+  const option = options.find((candidate) => candidate.value === value);
+  return option === undefined ? String(value) : optionLabel(option, lang);
 }
 
 /**
@@ -1264,14 +1412,19 @@ function selectLabel(id: FieldId, value: ReglamentoValue): string {
  * lovelace. This keeps the lovelace integer rule intact for every other source
  * (import, defaults, the off-chain library).
  */
-function parseInput(spec: FieldSpec, text: string): ReglamentoValue {
+function parseInput(
+  spec: FieldSpec,
+  text: string,
+  lang: ReturnType<typeof useLang>,
+): ReglamentoValue {
+  const label = fieldLabel(spec.id as FieldId, lang);
   switch (spec.kind) {
     case "percent": {
       const trimmed = text.trim();
       if (trimmed === "") return 0;
       const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(trimmed);
       if (match === null) {
-        throw new Error(`${spec.label}: escriba un porcentaje, por ejemplo 2,5.`);
+        throw new Error(translate(lang, "reglamento.parsePercent", { label }));
       }
       const [, whole = "0", fraction = ""] = match;
       return Number(BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0")));
@@ -1279,10 +1432,10 @@ function parseInput(spec: FieldSpec, text: string): ReglamentoValue {
     case "integer": {
       const trimmed = text.trim();
       if (trimmed === "") {
-        throw new Error(`${spec.label}: escriba un número entero.`);
+        throw new Error(translate(lang, "reglamento.parseInteger", { label }));
       }
       if (!/^\d+$/.test(trimmed)) {
-        throw new Error(`${spec.label}: escriba un número entero, sin signos ni decimales.`);
+        throw new Error(translate(lang, "reglamento.parseIntegerDigits", { label }));
       }
       return Number(trimmed);
     }

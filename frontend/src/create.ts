@@ -17,6 +17,7 @@
 
 import type { ReadOutcome, SeedRef } from "./chain";
 import { errorMessage, parseSeedText } from "./format";
+import { translate, type Lang } from "./i18n";
 
 /**
  * What the flow needs from a built transaction. Mesh's `BuiltTx` has all of it,
@@ -56,73 +57,71 @@ function shownSeed(seed: SeedRef): string {
 }
 
 /**
- * The sentences of the create flow. Spanish, in `usted`, one word per concept:
- * seed UTxO, billetera, transacción, natillera, guardar, enviar.
+ * The sentences of the create flow, built from the one dictionary. Spanish is
+ * the default; every function takes the active language.
  */
-export const CREATE_MESSAGES = {
-  noSeed:
-    "Falta el seed UTxO. Pegue el hash de la transacción y el índice del output " +
-    "(`<64 hex>#<índice>`): es lo que identifica la natillera que va a crear.",
-  badSeed: (seedText: string, reason: string): string =>
-    `El seed UTxO «${seedText}» no sirve: ${reason}`,
-  noWallet: "Conecte una billetera: la natillera se crea con la llave de esa billetera.",
-  foreignSeed: (seed: string): string =>
-    `El seed UTxO ${seed} no está en la billetera conectada. La creación gasta ese UTxO, ` +
-    "así que tiene que ser uno que esta billetera pueda gastar: revise el seed o conecte " +
-    "la billetera que lo tiene.",
-  unsigned:
-    "La transacción se armó pero no quedó firmada, así que no se envió y la natillera no " +
-    "se creó. No se guardó ningún seed.",
-  noHash:
-    "El envío no devolvió el hash de la transacción, así que no podemos afirmar que la " +
-    "natillera exista. No se guardó ningún seed.",
-  unconfirmed: (txHash: string, seed: string, reason: string): string =>
-    `La transacción ${txHash} se envió, pero la natillera todavía no se puede leer con el ` +
-    `seed ${seed}: ${reason} No se guardó ningún seed. Cuando la transacción aparezca en ` +
-    "la cadena, pegue el seed y cargue el estado.",
-  created: (txHash: string): string =>
-    `Natillera creada: la transacción ${txHash} se envió y el estado ya se lee con el seed ` +
-    "que guardamos en este navegador.",
-} as const;
+function messages(lang: Lang) {
+  return {
+    noSeed: translate(lang, "create.flow.noSeed"),
+    badSeed: (seedText: string, reason: string): string =>
+      translate(lang, "create.flow.badSeed", { seed: seedText, reason }),
+    noWallet: translate(lang, "create.flow.noWallet"),
+    foreignSeed: (seed: string): string =>
+      translate(lang, "create.flow.foreignSeed", { seed }),
+    unsigned: translate(lang, "create.flow.unsigned"),
+    noHash: translate(lang, "create.flow.noHash"),
+    unconfirmed: (txHash: string, seed: string, reason: string): string =>
+      translate(lang, "create.flow.unconfirmed", { hash: txHash, seed, reason }),
+    created: (txHash: string): string =>
+      translate(lang, "create.flow.created", { hash: txHash }),
+  };
+}
+
+/** The create flow's sentences in the default language (tests name them). */
+export const CREATE_MESSAGES = messages("es");
 
 /**
  * Build, sign, submit, and report a created natillera — or throw the Spanish
  * sentence that says what stopped it. The returned string is the notice to show;
  * it exists only when the natillera is readable at the seed that was used.
  */
-export async function createNatillera(input: CreateFlowInput): Promise<string> {
+export async function createNatillera(
+  input: CreateFlowInput,
+  lang: Lang = "es",
+): Promise<string> {
+  const text = messages(lang);
   const seedText = input.seedText.trim();
-  if (seedText === "") throw new Error(CREATE_MESSAGES.noSeed);
-  if (input.keyHash === null) throw new Error(CREATE_MESSAGES.noWallet);
+  if (seedText === "") throw new Error(text.noSeed);
+  if (input.keyHash === null) throw new Error(text.noWallet);
 
   let seed: SeedRef;
   try {
-    seed = parseSeedText(seedText);
+    seed = parseSeedText(seedText, lang);
   } catch (seedError) {
-    throw new Error(CREATE_MESSAGES.badSeed(seedText, errorMessage(seedError)));
+    throw new Error(text.badSeed(seedText, errorMessage(seedError)));
   }
 
   // Before building: a seed the wallet cannot spend fails inside the builder
   // with the library's own wording, and only after a round trip to the provider.
   if (!(await input.seedIsInWallet(seed))) {
-    throw new Error(CREATE_MESSAGES.foreignSeed(shownSeed(seed)));
+    throw new Error(text.foreignSeed(shownSeed(seed)));
   }
 
   const built = await input.build(seed);
   await built.sign();
-  if (built.signedTx === undefined) throw new Error(CREATE_MESSAGES.unsigned);
+  if (built.signedTx === undefined) throw new Error(text.unsigned);
 
   await built.submit();
   const txHash = built.txHash.toLowerCase();
-  if (!TX_HASH.test(txHash)) throw new Error(CREATE_MESSAGES.noHash);
+  if (!TX_HASH.test(txHash)) throw new Error(text.noHash);
 
   // The submit proves the provider took the bytes, not that the natillera
   // exists. Read it at the seed that was used; nothing else is evidence.
   const outcome = await input.readBack(seed);
   if (outcome.kind !== "loaded") {
-    throw new Error(CREATE_MESSAGES.unconfirmed(txHash, seedText, outcome.message));
+    throw new Error(text.unconfirmed(txHash, seedText, outcome.message));
   }
 
   input.rememberSeed(seedText);
-  return CREATE_MESSAGES.created(txHash);
+  return text.created(txHash);
 }

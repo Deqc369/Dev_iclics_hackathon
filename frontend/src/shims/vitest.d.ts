@@ -16,6 +16,8 @@ declare module "vitest" {
     toContain(expected: unknown): void;
     toThrow(expected?: unknown): void;
     toHaveLength(expected: number): void;
+    toBeGreaterThan(expected: number): void;
+    toBeGreaterThanOrEqual(expected: number): void;
     toBeDefined(): void;
     toBeNull(): void;
     readonly not: Assertions;
@@ -23,6 +25,8 @@ declare module "vitest" {
 
   export function describe(name: string, body: () => void): void;
   export function it(name: string, body: TestHandler): void;
+  export function beforeEach(body: TestHandler): void;
+  export function afterEach(body: TestHandler): void;
   export function test(name: string, body: TestHandler): void;
   export function expect(actual: unknown): Assertions;
 }

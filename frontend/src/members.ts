@@ -7,6 +7,8 @@
 // per line — with the line number, so the fix is one glance away. Nothing is
 // dropped silently and nothing is corrected behind the user's back.
 
+import { translate, type Lang } from "./i18n";
+
 /**
  * One captured person. Cédula and phone are optional, the name is not.
  *
@@ -103,32 +105,32 @@ export function validateMember(
     readonly keyHash?: string;
   },
   others: readonly { readonly name: string }[],
+  lang: Lang = "es",
 ): string | null {
   const name = row.name.trim();
   if (name === "") {
-    return "Falta el nombre: es lo único obligatorio de cada socio.";
+    return translate(lang, "members.problem.name");
   }
   if (name.length > NAME_MAX) {
-    return `El nombre ocupa ${name.length} caracteres y el máximo es ${NAME_MAX}: escriba el nombre como lo llama la familia.`;
+    return translate(lang, "members.problem.nameLong", {
+      length: name.length,
+      max: NAME_MAX,
+    });
   }
   if (row.cedula.trim() !== "" && !CEDULA_DIGITS.test(digitsOf(row.cedula))) {
-    return `La cédula de ${name} debe ser solo números, entre 5 y 15 dígitos (puede dejarla vacía).`;
+    return translate(lang, "members.problem.cedula", { name });
   }
   if (row.phone.trim() !== "" && !PHONE_DIGITS.test(digitsOf(row.phone))) {
-    return `El teléfono de ${name} debe tener entre 7 y 15 dígitos; puede dejarlo vacío.`;
+    return translate(lang, "members.problem.phone", { name });
   }
   const keyHash = memberKeyHash(row);
   if (keyHash !== "" && !KEY_HASH.test(keyHash)) {
-    return (
-      `La llave de ${name} debe ser un key hash de 56 caracteres hexadecimales ` +
-      "(28 bytes), sin prefijo. Si todavía no la tiene, deje la cuarta columna vacía: " +
-      "queda como socio del libro."
-    );
+    return translate(lang, "members.problem.key", { name });
   }
   const normalized = normalizeName(name);
   const repeated = others.some((other) => normalizeName(other.name) === normalized);
   if (repeated) {
-    return `Ya hay un socio llamado ${name}: un nombre repetido no se distingue a la hora del turno.`;
+    return translate(lang, "members.problem.repeated", { name });
   }
   return null;
 }
@@ -156,7 +158,7 @@ function cellsOf(raw: string): string[] {
  * other line becomes a row with either a clean set of fields or the sentence
  * that explains what to fix.
  */
-export function parseMembers(text: string): MemberRow[] {
+export function parseMembers(text: string, lang: Lang = "es"): MemberRow[] {
   const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
   const rows: MemberRow[] = [];
   const accepted: Member[] = [];
@@ -171,11 +173,9 @@ export function parseMembers(text: string): MemberRow[] {
     const cedula = cells[1] ?? "";
     const phone = cells[2] ?? "";
     const keyHash = (cells[3] ?? "").trim();
-    let problem = validateMember({ name, cedula, phone, keyHash }, accepted);
+    let problem = validateMember({ name, cedula, phone, keyHash }, accepted, lang);
     if (problem === null && cells.length > 4) {
-      problem =
-        "Sobran columnas: use Nombre, cédula, teléfono, llave — en ese orden y separados " +
-        "por coma, punto y coma o tabulación.";
+      problem = translate(lang, "members.problem.extraColumns");
     }
     rows.push({
       line: index + 1,
@@ -224,6 +224,7 @@ function defaultStorage(): MemberStorage | null {
 export function loadMembers(
   seed?: string | null,
   storage: MemberStorage | null = defaultStorage(),
+  lang: Lang = "es",
 ): Member[] {
   if (storage === null) return [];
   let raw: string | null = null;
@@ -253,7 +254,7 @@ export function loadMembers(
               keyHash: String((entry as Record<string, unknown>).keyHash ?? ""),
             }
           : { name: "", cedula: "", phone: "", keyHash: "" };
-    if (validateMember(candidate, members) !== null) continue;
+    if (validateMember(candidate, members, lang) !== null) continue;
     members.push(memberOf(candidate));
   }
   return members;
@@ -267,17 +268,14 @@ export function loadMembers(
  * `Math.random()` seeded `sort` is the classic way to make that guessable. The
  * rejection loop discards the values that would make a modulo biased.
  */
-export function cryptoRandomBelow(upper: number): number {
+export function cryptoRandomBelow(upper: number, lang: Lang = "es"): number {
   if (!Number.isSafeInteger(upper) || upper <= 0) {
-    throw new Error(`Cannot draw a number below ${String(upper)}.`);
+    throw new Error(translate(lang, "members.drawRange", { upper: String(upper) }));
   }
   if (upper === 1) return 0;
   const webCrypto = (globalThis as { crypto?: Crypto }).crypto;
   if (webCrypto === undefined || typeof webCrypto.getRandomValues !== "function") {
-    throw new Error(
-      "Este navegador no ofrece crypto.getRandomValues, que es de donde sale el sorteo. " +
-        "Actualice el navegador para poder sortear los turnos.",
-    );
+    throw new Error(translate(lang, "members.noCrypto"));
   }
   const limit = Math.floor(0x1_0000_0000 / upper) * upper;
   const buffer = new Uint32Array(1);

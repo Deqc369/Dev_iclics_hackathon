@@ -89,16 +89,25 @@ fn seed() -> OutputReference {
   mock_output_reference(0)
 }
 
+/// 30 days, in milliseconds: the v2 round cadence of these fixtures.
+const round_duration = 2_592_000_000
+
 fn base_datum() -> Natillera {
   Natillera {
     organizer: organizer_key,
     members: [alice, bob, carol],
-    order: [alice, bob, carol],
+    // C2: the turn order is drawn from the members' commitments, so a fresh
+    // natillera has none yet.
+    order: [],
     contribution: 10_000_000,
     commission_bps: 0,
     round: 1,
     collected: [],
     contributed: [],
+    deadline: 1_700_000_000_000 + round_duration,
+    round_duration,
+    commitments: [],
+    bond: 5_000_000,
   }
 }
 
@@ -237,7 +246,7 @@ test i02_burn_of_the_wrong_asset_name_fails() fail {
 // --- Create rules ------------------------------------------------------------
 
 test create_rejects_a_roster_of_two_fail() fail {
-  let datum = Natillera { ..base_datum(), members: [alice, bob], order: [alice, bob] }
+  let datum = Natillera { ..base_datum(), members: [alice, bob] }
   let tx =
     create_tx(
       [mock_input(seed())],
@@ -248,12 +257,7 @@ test create_rejects_a_roster_of_two_fail() fail {
 }
 
 test create_rejects_a_duplicated_roster_fail() fail {
-  let datum =
-    Natillera {
-      ..base_datum(),
-      members: [alice, bob, alice],
-      order: [alice, bob, alice],
-    }
+  let datum = Natillera { ..base_datum(), members: [alice, bob, alice] }
   let tx =
     create_tx(
       [mock_input(seed())],
@@ -296,8 +300,10 @@ test create_rejects_a_negative_commission_fail() fail {
   run_mint(Mint, tx)
 }
 
-test create_rejects_an_order_that_is_not_a_permutation_fail() fail {
-  let datum = Natillera { ..base_datum(), order: [alice, bob, bob] }
+test create_rejects_a_prefilled_order_fail() fail {
+  // C2: the order is drawn from the commitments when round 1 completes, so a
+  // creation that already names one is not a valid birth datum.
+  let datum = Natillera { ..base_datum(), order: [alice, bob, carol] }
   let tx =
     create_tx(
       [mock_input(seed())],

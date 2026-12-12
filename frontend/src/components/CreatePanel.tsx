@@ -7,6 +7,7 @@ import {
 } from "@natillera/core";
 
 import { errorMessage, parseAda, parseKeyList, parsePercentToBps } from "../format";
+import { useLang, useT } from "../i18nReact";
 import {
   MIN_MEMBERS_ON_CHAIN,
   memberKeyHash,
@@ -39,6 +40,8 @@ export function CreatePanel({
   members,
   onCreate,
 }: Props) {
+  const t = useT();
+  const lang = useLang();
   const [membersText, setMembersText] = useState("");
   const [orderText, setOrderText] = useState("");
   // Defaults come from the rulebook, not from this component: change the
@@ -53,7 +56,7 @@ export function CreatePanel({
   /** How many member keys are pasted, when they all parse. */
   const memberCount = (() => {
     try {
-      return parseKeyList(membersText, "Members").length;
+      return parseKeyList(membersText, t("create.what.members"), lang).length;
     } catch {
       return null;
     }
@@ -66,29 +69,29 @@ export function CreatePanel({
   const bookKeys = bookMembers.length;
   const readiness =
     members.length === 0
-      ? "La lista de socios está vacía: pegue las llaves abajo, o llene la lista en el reglamento."
-      : `${bookKeys} de ${members.length} socios de la lista ` +
-        `${bookKeys === 1 ? "tiene" : "tienen"} llave. Una natillera necesita al menos ` +
-        `${MIN_MEMBERS_ON_CHAIN} socios con llave; los demás quedan como socios del libro.`;
+      ? t("create.rosterEmpty")
+      : t("create.rosterReady", {
+          withKey: bookKeys,
+          total: members.length,
+          verb: t(bookKeys === 1 ? "create.rosterHas" : "create.rosterHave"),
+          min: MIN_MEMBERS_ON_CHAIN,
+        });
 
   const readParams = (): CreateNatilleraParams => {
-    const members = parseKeyList(membersText, "Members");
-    const order = orderText.trim() === "" ? members : parseKeyList(orderText, "Order");
-    const contribution = parseAda(contributionText);
-    const commissionBps = parsePercentToBps(commissionText);
-    validateCreateParams({ members, order, contribution, commissionBps });
-    return { members, order, contribution, commissionBps };
+    const parsedMembers = parseKeyList(membersText, t("create.what.members"), lang);
+    const order =
+      orderText.trim() === ""
+        ? parsedMembers
+        : parseKeyList(orderText, t("create.what.order"), lang);
+    const contribution = parseAda(contributionText, lang);
+    const commissionBps = parsePercentToBps(commissionText, lang);
+    validateCreateParams({ members: parsedMembers, order, contribution, commissionBps });
+    return { members: parsedMembers, order, contribution, commissionBps };
   };
 
   const reason = (() => {
-    if (!connected)
-      return "Conecte una billetera para crear la natillera: la creación se firma con esa billetera.";
-    if (!hasSeed)
-      return (
-        "Pegue el seed UTxO arriba: la natillera se crea gastando ese UTxO, así que es lo " +
-        "que la identifica. Si la billetera no lo tiene, la creación se detiene antes de " +
-        "armar nada."
-      );
+    if (!connected) return t("create.noWallet");
+    if (!hasSeed) return t("create.noSeed");
     try {
       readParams();
       return null;
@@ -106,12 +109,8 @@ export function CreatePanel({
   return (
     <section className="card" aria-labelledby="create-heading">
       <header className="card-head">
-        <h2 id="create-heading">Create a natillera</h2>
-        <p className="muted">
-          Mints the one-shot state token from the seed UTxO above, so the seed is the
-          natillera&apos;s identity: everyone else addresses it with the same seed. The
-          organizer is the connected wallet&apos;s payment key. At least three members.
-        </p>
+        <h2 id="create-heading">{t("create.heading")}</h2>
+        <p className="muted">{t("create.blurb")}</p>
       </header>
 
       <p className="muted small" role="status">
@@ -120,45 +119,47 @@ export function CreatePanel({
       {bookKeys >= MIN_MEMBERS_ON_CHAIN ? (
         <div className="row">
           <button type="button" className="ghost" onClick={useBookKeys} disabled={busy !== null}>
-            Usar las llaves del libro ({bookKeys})
+            {t("create.useBookKeys", { count: bookKeys })}
           </button>
           <span className="muted small">
-            Orden de los turnos en el libro:{" "}
-            {bookMembers.map((member, index) => `${String(index + 1)}. ${member.name}`).join(" · ")}
+            {t("create.bookOrder", {
+              order: bookMembers
+                .map((member, index) => `${String(index + 1)}. ${member.name}`)
+                .join(" · "),
+            })}
           </span>
         </div>
       ) : null}
 
       <label className="field">
-        <span>Members — 56-hex verification key hashes</span>
+        <span>{t("create.membersLabel")}</span>
         <textarea
           rows={3}
           value={membersText}
-          placeholder="one per line, or comma separated"
+          placeholder={t("create.membersPlaceholder")}
           onChange={(event) => setMembersText(event.target.value)}
         />
       </label>
       <p className="muted small">
-        El reglamento prevé {expectedMembers} socio(s). Las llaves no se pueden inventar:
-        se pegan aquí o se toman de la lista cuando la lista ya las tiene.
+        {t("create.expected", { expected: expectedMembers })} {t("create.keysNote")}
         {memberCount !== null && memberCount !== expectedMembers
-          ? ` Hay ${memberCount} clave(s) pegada(s) y el reglamento prevé ${expectedMembers}. No bloquea la creación; ajusta el reglamento o la lista.`
+          ? t("create.countMismatch", { found: memberCount, expected: expectedMembers })
           : ""}
       </p>
 
       <label className="field">
-        <span>Turn order (optional — leave blank to use the roster order)</span>
+        <span>{t("create.orderLabel")}</span>
         <textarea
           rows={2}
           value={orderText}
-          placeholder="every member exactly once, in turn order"
+          placeholder={t("create.orderPlaceholder")}
           onChange={(event) => setOrderText(event.target.value)}
         />
       </label>
 
       <div className="row">
         <label className="field">
-          <span>Contribution per member, per round (ADA)</span>
+          <span>{t("create.contributionLabel")}</span>
           <input
             inputMode="decimal"
             value={contributionText}
@@ -166,7 +167,7 @@ export function CreatePanel({
           />
         </label>
         <label className="field">
-          <span>Organizer commission (%)</span>
+          <span>{t("create.commissionLabel")}</span>
           <input
             inputMode="decimal"
             value={commissionText}
@@ -175,9 +176,7 @@ export function CreatePanel({
         </label>
       </div>
       <p className="muted small">
-        The commission is capped on chain at {(Number(MAX_COMMISSION_BPS) / 100).toFixed(0)}% of
-        the round pot. La cuota y la comisión abren con lo que dice el reglamento; aquí se
-        pueden cambiar para esta natillera.
+        {t("create.commissionCap", { percent: (Number(MAX_COMMISSION_BPS) / 100).toFixed(0) })}
       </p>
 
       <button
@@ -185,12 +184,10 @@ export function CreatePanel({
         disabled={reason !== null || busy !== null}
         onClick={() => void onCreate(readParams())}
       >
-        Create the natillera
+        {t("create.submit")}
       </button>
       <p className={reason === null ? "muted small" : "reason"}>
-        {reason ??
-          "Arma, firma y envía la transacción con la billetera conectada. El seed se guarda y " +
-            "la natillera se da por creada solo cuando su estado ya se puede leer en la cadena."}
+        {reason ?? t("create.help")}
       </p>
     </section>
   );

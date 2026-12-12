@@ -2,7 +2,9 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+
+import { demoBuildError } from "./src/demoGuard";
+import { defineConfig, loadEnv } from "vite";
 
 /**
  * The browser build of Node's `stream`, taken from the `readable-stream` copy
@@ -48,7 +50,15 @@ const natilleraCore = fileURLToPath(
   new URL("../off-chain/src/natillera.ts", import.meta.url),
 );
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // The root `.env` is the project's single configuration file (AGENTS.md,
+  // golden rule 3): read it from one level up, exactly like the app does.
+  const env = loadEnv(mode, fileURLToPath(new URL("..", import.meta.url)), "VITE_");
+  const demoMnemonic = env.VITE_DEMO_MNEMONIC ?? process.env.VITE_DEMO_MNEMONIC;
+  const refusal = demoBuildError(mode, demoMnemonic);
+  if (refusal !== null) throw new Error(refusal);
+
+  return {
   plugins: [react()],
   // The root `.env` is the project's single configuration file (see AGENTS.md,
   // golden rule 3), so Vite reads it from one level up instead of asking for a
@@ -106,4 +116,5 @@ export default defineConfig({
       allow: [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../off-chain/src", import.meta.url))],
     },
   },
+  };
 });

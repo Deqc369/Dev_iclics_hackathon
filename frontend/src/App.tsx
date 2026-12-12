@@ -27,7 +27,6 @@ import {
 import { createDemoWallet, demoSignerRefusal } from "./demoWallet";
 import { errorMessage, parseSeedText, shortKey } from "./format";
 import { appendAudit, loadAudit, serializeAudit, type AuditAction, type AuditEntry } from "./audit";
-import { LANGS, type Lang } from "./i18n";
 import { useLang, useSetLang, useT } from "./i18nReact";
 import { loadMembers, saveMembers, type Member } from "./members";
 import {
@@ -41,7 +40,6 @@ import {
   applyTheme,
   loadThemePref,
   saveThemePref,
-  THEME_PREFS,
   type ThemePref,
 } from "./theme";
 import { ActionsPanel, type RunAction } from "./components/ActionsPanel";
@@ -450,7 +448,7 @@ export function App() {
   })();
 
   const themeKey = (pref: ThemePref) =>
-    pref === "system" ? t("theme.system") : pref === "light" ? t("theme.light") : t("theme.dark");
+    pref === "system" ? "theme.system" : pref === "light" ? "theme.light" : "theme.dark";
 
   return (
     <div className="app">
@@ -464,39 +462,47 @@ export function App() {
             {NETWORK}
           </span>
           <div className="controls" aria-label={t("app.controls.label")}>
-            <label className="control">
-              <span>{t("app.controls.language")}</span>
-              <select
-                value={lang}
-                aria-label={t("app.controls.language")}
-                onChange={(event) => setLang(event.target.value === "en" ? "en" : "es")}
-              >
-                {LANGS.map((option: Lang) => (
-                  <option key={option} value={option}>
-                    {option === "es" ? t("lang.es") : t("lang.en")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="control">
-              <span>{t("app.controls.theme")}</span>
-              <select
-                value={themePref}
-                aria-label={t("app.controls.theme")}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  chooseTheme(
-                    next === "light" || next === "dark" || next === "system" ? next : "system",
-                  );
-                }}
-              >
-                {THEME_PREFS.map((pref) => (
-                  <option key={pref} value={pref}>
-                    {themeKey(pref)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <button
+              type="button"
+              className="icon-control"
+              aria-label={t("app.controls.language")}
+              title={`${t("app.controls.language")}: ${lang === "es" ? t("lang.es") : t("lang.en")}`}
+              onClick={() => setLang(lang === "es" ? "en" : "es")}
+            >
+              {/* Globo: el idioma activo se lee en el title, no gasta espacio. */}
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+              <span className="icon-control-code">{lang === "es" ? "ES" : "EN"}</span>
+            </button>
+            <button
+              type="button"
+              className="icon-control"
+              aria-label={t("app.controls.theme")}
+              title={`${t("app.controls.theme")}: ${t(themeKey(themePref))}`}
+              onClick={() =>
+                chooseTheme(
+                  themePref === "system" ? "light" : themePref === "light" ? "dark" : "system",
+                )
+              }
+            >
+              {themePref === "system" ? (
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              ) : themePref === "light" ? (
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
       </header>

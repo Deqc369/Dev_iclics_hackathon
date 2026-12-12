@@ -109,6 +109,35 @@ body {
   gap: 10px;
 }
 
+/* Dos botones de icono en vez de dos selects con título: un clic alterna y el
+   icono dice el estado. El nombre accesible queda en aria-label/title. */
+.icon-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+.icon-control:hover {
+  border-color: var(--accent);
+}
+.icon-control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-control-code {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

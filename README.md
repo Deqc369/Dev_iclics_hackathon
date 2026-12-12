@@ -127,6 +127,37 @@ names the problem instead of returning a silent zero. Money is an integer number
 of minor units and percentages are integer basis points, so no value is ever held
 in a float and nothing rounds in the bank's favour.
 
+### Alertas (what needs attention)
+
+The datum already carries the one event a family club has to watch: the deadline
+of the open round (`C1`). Once it passes, any member can cancel the round and
+recover their contribution — and nobody finds out unless someone looks.
+`off-chain/src/alertas.ts` turns a datum into a short list of facts with a
+severity; `off-chain/src/alertas-report.ts` words them and
+`off-chain/src/alertas-cli.ts` reads the chain and prints them.
+
+```bash
+just -f off-chain/Justfile alertas                    # the natillera in off-chain/natillera.json
+just -f off-chain/Justfile alertas <txHash#index> …   # plus any other seed
+```
+
+One line per fact: the open round and who paid, how many are missing and what
+the pot **will** be, whether anybody has contributed at all, how long the round's
+deadline has left (or how long ago it passed), and — at the end — whether the
+natillera is complete and can be closed, or closed already. The exit code is the
+machine-readable half: `1` when something is urgent (a passed deadline, or a
+natillera that could not be read), `0` when nothing is. That is what makes it
+usable from a cron job or a chat bot; the report is the message.
+
+The severities are a judgement and are stated in the module: `urgent` is exactly
+"the open round's deadline passed and the round is incomplete"; `warn` is a
+deadline within 3 days, or a round that has gone half its duration with no
+contribution at all; everything else is `info`. It reads the chain with the same
+`readState()` the other commands use, builds no transaction and adds no chain
+call, and the decision itself is a pure function tested without a provider
+(`src/alertas.test.ts`, `src/alertas-report.test.ts`). The app shows the same
+fact as a banner in the state panel (`frontend/src/alerts.ts`).
+
 ## contracts-library (beta)
 
 The gift card is gated by a **Settings** instance from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library): while its `pause_protocol` flag is `true`, no gift card can be redeemed. The Settings validator ships precompiled in `@contracts-library/meshjs`, so it isn't in `blueprint/plutus.json`. Drive it from the off-chain component, launching Settings before creating any gift card:

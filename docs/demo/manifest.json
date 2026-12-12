@@ -1,108 +1,42 @@
 {
   "title": "Recorrido E2E — Natillera Familiar en preprod",
-  "summary": "17 pasos capturados de la aplicación real contra cardano-preprod: captura del reglamento, creación on-chain, aportes, cobro y los rechazos del validador.",
+  "summary": "6 pasos capturados de la aplicación real contra cardano-preprod: captura del reglamento, creación on-chain, aportes, cobro y los rechazos del validador.",
   "steps": [
     {
-      "file": "01-app-inicial.jpg",
-      "title": "La aplicación, en preprod y sin wallet",
-      "note": "Estado inicial honesto: la app dice qué red usa, que no hay billetera CIP-30 instalada y ofrece la firma de demostración con su advertencia al lado.",
-      "image": "frames/01-01-app-inicial.jpg"
+      "file": "62-header-final.jpg",
+      "title": "Marca y cabecera",
+      "note": "Logomark propio: un hexágono (la forma que usa el ecosistema) alrededor de una moneda, con tres puntos sobre un arco que son los socios esperando turno. No es el logo de Cardano: es original, dibujado en el repo, y hereda el color del tema. Dos iconos a la derecha, sin títulos.",
+      "image": "frames/01-62-header-final.jpg"
     },
     {
-      "file": "03-preview-socios.jpg",
-      "title": "Captura de los socios pegando una lista",
-      "note": "Se pega lo que la familia ya tiene (Excel o WhatsApp) y la app muestra una tabla de lo que entendió, con cada celda editable y un problema por fila. Las tres líneas traen nombre, cédula, teléfono y la llave pública de cada socio.",
-      "image": "frames/02-03-preview-socios.jpg"
+      "file": "60-header-logo-es.jpg",
+      "title": "Español y tema claro",
+      "note": "El globo marca ES y el sol indica el tema claro. Un clic en cada uno, sin menús ni etiquetas que ocupen lugar.",
+      "image": "frames/02-60-header-logo-es.jpg"
     },
     {
-      "file": "05-cuota-en-pesos.jpg",
-      "title": "La cuota se escribe en pesos",
-      "note": "45.000 pesos se convierten en vivo a 10.00 ADA (10.000.000 lovelace). La tasa de cambio es un dato que escribe el usuario: la app no la inventa.",
-      "image": "frames/03-05-cuota-en-pesos.jpg"
+      "file": "61-header-logo-en-oscuro.jpg",
+      "title": "Inglés y tema oscuro",
+      "note": "El mismo botón alterna el idioma: el documento pasa a lang=\"en\" y toda la interfaz cambia. El icono de luna dice que el tema es oscuro.",
+      "image": "frames/03-61-header-logo-en-oscuro.jpg"
     },
     {
-      "file": "06-mora.jpg",
-      "title": "Reglas de mora",
-      "note": "Multa por día y días de gracia. Esto es libro contable: la cadena no lo lee ni lo hace cumplir, y la app lo dice en el bloque de abajo.",
-      "image": "frames/04-06-mora.jpg"
+      "file": "50-estado-alerta.jpg",
+      "title": "La alerta del plazo, leída del dato",
+      "note": "El v2 guarda el plazo de la ronda en el datum, así que la app avisa antes de que sea tarde. Cuando vence, el mensaje dice que cualquier socio que haya aportado puede cancelar y recuperar su aporte.",
+      "image": "frames/04-50-estado-alerta.jpg"
     },
     {
-      "file": "07-prestamos-usura.jpg",
-      "title": "Advertencia de usura, sin bloquear",
-      "note": "El interés del 3% mensual supera la usura que el usuario declaró (2%) y la app lo advierte con nombre propio. No impide guardar: decide la familia, no la app.",
-      "image": "frames/05-07-prestamos-usura.jpg"
+      "file": "52-cobro-explicado.jpg",
+      "title": "Cobrar antes del sorteo, explicado",
+      "note": "Antes de que la primera ronda se complete no hay orden de turnos, así que no hay a quién pagarle. La app lo explica en palabras de la familia en vez de mostrar el mensaje del contrato, que parecía un error técnico.",
+      "image": "frames/05-52-cobro-explicado.jpg"
     },
     {
-      "file": "08-revision.jpg",
-      "title": "Revisión: el reglamento en palabras de la familia",
-      "note": "Antes de guardar, todo el acuerdo en una pantalla. Los errores que sí bloquean van primero, con un botón para saltar al campo; las advertencias van al final.",
-      "image": "frames/06-08-revision.jpg"
-    },
-    {
-      "file": "10-sorteo-turnos.jpg",
-      "title": "Sorteo del orden de los turnos",
-      "note": "El orden se sortea con aleatoriedad criptográfica y queda guardado en la lista. El contrato verifica el orden; el sorteo es del libro.",
-      "image": "frames/07-10-sorteo-turnos.jpg"
-    },
-    {
-      "file": "11-crear-listo.jpg",
-      "title": "Puente del libro a la cadena",
-      "note": "3 de 3 socios tienen llave y el botón toma las llaves de la lista en el orden sorteado. Solo tres parámetros cruzan a la cadena: socios, cuota y comisión.",
-      "image": "frames/08-11-crear-listo.jpg"
-    },
-    {
-      "file": "25-crear-desde-app.jpg",
-      "title": "Crear desde la página",
-      "note": "Seed UTxO de la billetera conectada, las tres llaves pegadas y la cuota y comisión que vienen del reglamento. El botón arma, firma y envía.",
-      "image": "frames/09-25-crear-desde-app.jpg"
-    },
-    {
-      "file": "26-envio-sin-confirmar.jpg",
-      "title": "Enviada, pero sin declarar éxito todavía",
-      "note": "La transacción se envió (hash f67d1baf…), pero el estado aún no se podía leer. La app se niega a decir \"creada\" y avisa que no guardó ningún seed: prefiere no mentir a mostrar un éxito que no puede probar.",
-      "image": "frames/10-26-envio-sin-confirmar.jpg"
-    },
-    {
-      "file": "27-estado-confirmado.jpg",
-      "title": "Unos segundos después: el estado aparece",
-      "note": "Con el índice al día, cargar el estado funciona. La natillera existe y se lee desde la cadena con el mismo seed.",
-      "image": "frames/11-27-estado-confirmado.jpg"
-    },
-    {
-      "file": "28-nueva-viva.jpg",
-      "title": "Natillera creada desde la app, lista para operar",
-      "note": "Ronda 1, tres socios, cero aportes. Aportar habilitado; cobrar bloqueado con el motivo exacto: falta que los tres aporten.",
-      "image": "frames/12-28-nueva-viva.jpg"
-    },
-    {
-      "file": "19-aporte.jpg",
-      "title": "Aporte firmado en el navegador",
-      "note": "10 ADA reales, firmados con la llave de demostración, sobre preprod.",
-      "image": "frames/13-19-aporte.jpg"
-    },
-    {
-      "file": "20-un-aporte.jpg",
-      "title": "Uno de tres aportó",
-      "note": "El estado se refresca y el motivo del bloqueo cambia con él: ahora dice 1 de 3. No es un texto fijo.",
-      "image": "frames/14-20-un-aporte.jpg"
-    },
-    {
-      "file": "21-tres-aportes.jpg",
-      "title": "Ronda completa: cobrar habilitado",
-      "note": "Con los tres aportes el pozo son 30 ADA y el botón dice exactamente cuánto paga y a quién: al turno actual.",
-      "image": "frames/15-21-tres-aportes.jpg"
-    },
-    {
-      "file": "23-ronda2-fuera-de-turno.jpg",
-      "title": "Después del cobro: ronda 2, otro turno",
-      "note": "El cobro avanzó la ronda y el turno pasó a otro socio. La app no deja cobrar a quien no le toca.",
-      "image": "frames/16-23-ronda2-fuera-de-turno.jpg"
-    },
-    {
-      "file": "24-cerrada.jpg",
-      "title": "Una natillera cerrada no es un error",
-      "note": "Al abrir una natillera cuyo token se quemó, la app no muestra un fallo técnico: dice que está cerrada y que no queda nada por hacer.",
-      "image": "frames/17-24-cerrada.jpg"
+      "file": "53-aporte.jpg",
+      "title": "Un aporte firmado en el navegador",
+      "note": "10 ADA reales sobre preprod en una natillera v2, firmados con la firma de demostración. El estado pasa a 1 de 3 y la alerta del plazo sigue visible.",
+      "image": "frames/06-53-aporte.jpg"
     }
   ]
 }

@@ -73,6 +73,15 @@ export function ActionsPanel({ state, lovelace, keyHash, busy, onRun, actions }:
       return { reason: t("actions.collect.noWallet"), payout: null as bigint | null };
     }
     try {
+      // v2: the draw happens on chain when round 1 completes, so there is no
+      // order to pay yet. Explain that instead of surfacing the contract's
+      // "no member at position N" sentence, which reads like a bug.
+      if (state.order.length === 0) {
+        return {
+          reason: t("actions.collect.orderPending", { n: state.members.length }),
+          payout: null as bigint | null,
+        };
+      }
       const plan = validateCollect(state);
       const payout = plan.payout;
       if (plan.payee !== keyHash) {

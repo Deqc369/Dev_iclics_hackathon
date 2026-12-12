@@ -1,8 +1,8 @@
 # Recorrido E2E — cómo verlo
 
-Tres formas, la misma grabación:
+Tres formas, la misma grabación. Esta versión es la de la interfaz actual: cabecera con marca, selector de idioma y de tema por iconos, alerta de plazo leída del datum y natillera v2.
 
-- **`recorrido.mp4`** — 64 segundos, una captura por paso. Se puede adelantar y retroceder con cualquier reproductor.
+- **`recorrido.mp4`** — 24 segundos, seis pasos, una captura por paso. Se puede adelantar y retroceder con cualquier reproductor.
 - **`index.html`** — el mismo recorrido con barra de progreso, capítulos clicables y flechas ← →. Abrelo con doble clic: no necesita servidor.
 - **`frames/`** — las capturas sueltas, si querés citar una en un README o en el pitch.
 

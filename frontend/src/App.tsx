@@ -45,6 +45,7 @@ import {
 import { ActionsPanel, type RunAction } from "./components/ActionsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { ChainBookPanel } from "./components/ChainBookPanel";
+import { Logo } from "./components/Logo";
 import { CreatePanel } from "./components/CreatePanel";
 import { ReglamentoPanel, ReglamentoSummary } from "./components/ReglamentoPanel";
 import { StatePanel } from "./components/StatePanel";
@@ -453,9 +454,14 @@ export function App() {
   return (
     <div className="app">
       <header className="masthead">
-        <div>
-          <h1>{t("app.title")}</h1>
-          <p className="muted">{t("app.tagline")}</p>
+        <div className="masthead-brand">
+          <span className="logo-badge">
+            <Logo size={42} />
+          </span>
+          <div>
+            <h1>{t("app.title")}</h1>
+            <p className="muted masthead-tagline">{t("app.tagline")}</p>
+          </div>
         </div>
         <div className="masthead-side">
           <span className="badge" title={t("app.networkBadgeTitle")}>

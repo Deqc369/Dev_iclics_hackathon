@@ -97,6 +97,16 @@ natillera-reorder order signers="": _install
 natillera-close: _install
     npx tsx src/cli-natillera.ts close
 
+# Alertas: read the natillera in natillera.json (plus any seeds given as
+# arguments) and print, one line per fact, what needs attention: the open round,
+# who is missing, what the pot will be, and — the one that matters — the round's
+# deadline, which is what makes a round cancellable. Exit code 1 when something
+# is urgent (a passed deadline, or a natillera that could not be read), 0 when
+# nothing is. The decision is `src/alertas.ts` (pure, no chain); this target is
+# the report. Needs a provider and MNEMONIC, exactly like `natillera-status`.
+alertas *seeds: _install
+    npx tsx src/alertas-cli.ts {{seeds}}
+
 # --- Libro contable (bookkeeping engine) — see ../README.md, "Libro contable" ----
 # The rulebook configures late fees, interest and the December reparto; this
 # prints them for a small fixture: one late fee, one loan schedule, one payment

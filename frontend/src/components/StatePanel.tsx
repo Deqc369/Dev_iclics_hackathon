@@ -1,6 +1,7 @@
 import type { LoadedNatillera } from "../chain";
 import { commissionOf, payoutOf, roundPotOf } from "@natillera/core";
 
+import { roundAlert } from "../alerts";
 import { formatAda, formatBps, shortKey } from "../format";
 import { useT } from "../i18nReact";
 
@@ -19,6 +20,13 @@ export function StatePanel({ loaded, keyHash }: Props) {
   const commission = commissionOf(state.contribution, memberCount, state.commissionBps);
   const payout = payoutOf(state.contribution, memberCount, state.commissionBps);
   const paidThisRound = state.contributed.length;
+  const alert = roundAlert(state);
+  const alertTime =
+    alert.kind === "none"
+      ? ""
+      : alert.unit === "menos"
+        ? t("state.alert.lessThanHour")
+        : `${alert.count} ${t(`unit.${alert.unit}`)}`;
 
   return (
     <section className="card" aria-labelledby="state-heading">
@@ -26,6 +34,20 @@ export function StatePanel({ loaded, keyHash }: Props) {
         <h2 id="state-heading">{t("state.heading")}</h2>
         <p className="muted">{t("state.blurb")}</p>
       </header>
+
+      {/* The one thing the facts below cannot say on their own: a round whose
+          deadline passed can be cancelled, and the clock on the open round is
+          the only event this club has to watch. Nothing to show when the round
+          is complete or the natillera is finished. */}
+      {alert.kind === "none" ? null : (
+        <div className={alert.kind === "expired" ? "banner warn" : "banner"} role="status">
+          <p>
+            {alert.kind === "expired"
+              ? t("state.alert.expired", { time: alertTime })
+              : t("state.alert.ahead", { time: alertTime })}
+          </p>
+        </div>
+      )}
 
       <dl className="facts">
         <div>

@@ -129,6 +129,8 @@ const es = {
   "actions.collect": "Cobrar el pozo",
   "actions.collect.help": "Paga {amount} a este socio y avanza la ronda.",
   "actions.collect.noWallet": "Conecte una billetera para cobrar el pozo.",
+  "actions.collect.orderPending":
+    "El orden de los turnos todavía no se sorteó: el contrato lo sortea cuando los {n} socios completan la primera ronda, cada uno con su compromiso. Hasta entonces no hay a quién pagarle.",
   "actions.collect.notTurn":
     "El turno es de {payee}, no suyo (esta billetera es {you}). Solo el socio al que le toca puede cobrar el pozo.",
   "actions.reorder": "Reordenar los turnos",
@@ -183,6 +185,10 @@ const es = {
   "state.tagYou": "usted",
   "state.tagOrganizer": "organizador",
   "state.turnOrder": "Orden de los turnos: {order}",
+  "state.alert.ahead": "El plazo de esta ronda vence en {time}.",
+  "state.alert.expired":
+    "El plazo de esta ronda venció hace {time}. La ronda expiró: cualquier socio que haya aportado puede cancelarla y recuperar su aporte.",
+  "state.alert.lessThanHour": "menos de una hora",
 
   // --- Create ------------------------------------------------------------
   "create.heading": "Crear una natillera",
@@ -279,6 +285,8 @@ const es = {
   "unit.cop": "COP",
   "unit.dia": "día",
   "unit.dias": "días",
+  "unit.hora": "hora",
+  "unit.horas": "horas",
   "unit.meses": "meses",
   "unit.percent": "%",
   "common.yes": "Sí",
@@ -768,6 +776,8 @@ const en: Record<MessageKey, string> = {
   "actions.collect": "Collect the pot",
   "actions.collect.help": "Pays {amount} to this member and advances the round.",
   "actions.collect.noWallet": "Connect a wallet to collect the pot.",
+  "actions.collect.orderPending":
+    "The turn order has not been drawn yet: the contract draws it when the {n} members complete the first round, each with their commitment. Until then there is nobody to pay.",
   "actions.collect.notTurn":
     "It is {payee}'s turn, not yours (this wallet is {you}). Only the member whose turn it is can collect the pot.",
   "actions.reorder": "Reorder turns",
@@ -822,6 +832,10 @@ const en: Record<MessageKey, string> = {
   "state.tagYou": "you",
   "state.tagOrganizer": "organizer",
   "state.turnOrder": "Turn order: {order}",
+  "state.alert.ahead": "This round's deadline is in {time}.",
+  "state.alert.expired":
+    "This round's deadline passed {time} ago. The round expired: any member who has paid can cancel it and recover their contribution.",
+  "state.alert.lessThanHour": "less than an hour",
 
   // --- Create ------------------------------------------------------------
   "create.heading": "Create a natillera",
@@ -918,6 +932,8 @@ const en: Record<MessageKey, string> = {
   "unit.cop": "COP",
   "unit.dia": "day",
   "unit.dias": "days",
+  "unit.hora": "hour",
+  "unit.horas": "hours",
   "unit.meses": "months",
   "unit.percent": "%",
   "common.yes": "Yes",

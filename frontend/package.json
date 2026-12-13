@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "prebuild": "node ../off-chain/scripts/bundle-blueprint.mjs",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",

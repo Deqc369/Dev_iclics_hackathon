@@ -9,7 +9,7 @@ services:
     # anterior las instalaba después y el build habría fallado en Render.
     # VITE_PROVIDER_URL y VITE_PROVIDER_KEY se vacían a propósito: sin eso,
     # Vite inyecta la llave del .env en el bundle aunque el sitio use el proxy.
-    buildCommand: npm --prefix off-chain ci --no-audit --no-fund && cd frontend && npm ci && VITE_PROVIDER_URL= VITE_PROVIDER_KEY= VITE_PROVIDER_PROXY=/api/v0 VITE_DEMO_MNEMONIC= npm run build
+    buildCommand: npm --prefix off-chain ci --no-audit --no-fund && node off-chain/scripts/bundle-blueprint.mjs && cd frontend && npm ci && VITE_PROVIDER_URL= VITE_PROVIDER_KEY= VITE_PROVIDER_PROXY=/api/v0 VITE_DEMO_MNEMONIC= npm run build
     startCommand: node tools/serve.mjs
     healthCheckPath: /
     envVars:

@@ -264,6 +264,10 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 
 ## One instance for everything (Render)
 
+**Live: https://dev-iclics-hackathon.onrender.com** — free instance, one process serving the built frontend and proxying the read path. It spins down when idle, so the first request after a pause takes about 50 seconds.
+
+Verified on the deployed service: `/` 200, `/api/v0/blocks/latest` 200, `POST /api/v0/...` 405, and the provider host does not appear anywhere in the served HTML.
+
 `tools/serve.mjs` serves the built frontend **and** proxies the read path, so the provider key stays in the process instead of the bundle. `render.yaml` describes the service: free plan, Node 22, `PROVIDER_URL` + `PROVIDER_KEY` as environment variables, and the frontend built with `VITE_PROVIDER_PROXY=/api/v0`.
 
 Verified locally: `/` 200, `/api/v0/blocks/latest` 200, `POST /api/v0/...` 405.

@@ -14,7 +14,7 @@ Valores exactos a pegar:
 ```
 Repository URL:   https://github.com/Deqc369/Dev_iclics_hackathon
 Final commit SHA: <el SHA declarado en el mensaje de entrega>
-Hosted frontend:  <la URL de Vercel/Netlify, si se publicó — campo opcional>
+Hosted frontend:  https://dev-iclics-hackathon.onrender.com
 ```
 
 > Sólo se juzga **ese commit**. Cualquier cambio posterior no se toma en cuenta,

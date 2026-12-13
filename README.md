@@ -262,6 +262,17 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 | [`docs/demo/`](docs/demo/) | The recorded end-to-end run: `recorrido.mp4`, a stepped player, and what it does and does not prove |
 | [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
 
+## One instance for everything (Render)
+
+`tools/serve.mjs` serves the built frontend **and** proxies the read path, so the provider key stays in the process instead of the bundle. `render.yaml` describes the service: free plan, Node 22, `PROVIDER_URL` + `PROVIDER_KEY` as environment variables, and the frontend built with `VITE_PROVIDER_PROXY=/api/v0`.
+
+Verified locally: `/` 200, `/api/v0/blocks/latest` 200, `POST /api/v0/...` 405.
+
+```bash
+cd frontend && VITE_DEMO_MNEMONIC= VITE_PROVIDER_PROXY=/api/v0 npm run build && cd ..
+PROVIDER_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0 PROVIDER_KEY=<key> node tools/serve.mjs
+```
+
 ## Publishing the frontend
 
 The repository has no `.env`, so a hosted build starts clean: the demo-signer guard does not fire and no secret ships in the bundle. Point the host at the `frontend/` directory.

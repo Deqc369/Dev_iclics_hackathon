@@ -1,0 +1,30 @@
+# Una sola instancia para todo el proyecto: sirve el frontend compilado y hace de
+# proxy de lectura contra el proveedor. La llave queda en las variables de Render,
+# nunca en el bundle del navegador.
+#
+# En Render: New → Blueprint → este repositorio, o New → Web Service apuntando al
+# repo con estos mismos valores.
+services:
+  - type: web
+    name: natillera-familiar
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: cd frontend && npm ci && VITE_PROVIDER_PROXY=/api/v0 VITE_DEMO_MNEMONIC= npm run build && cd .. && npm --prefix off-chain install --no-audit --no-fund || true
+    startCommand: node tools/serve.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # El proveedor: la llave es un secreto de Render, no un VITE_.
+      - key: PROVIDER_URL
+        value: https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0
+      - key: PROVIDER_KEY
+        sync: false
+      # El frontend apunta al proxy del mismo servidor.
+      - key: VITE_PROVIDER_PROXY
+        value: /api/v0
+      - key: VITE_CARDANO_NETWORK
+        value: preprod
+      - key: VITE_NATILLERA_SEED
+        value: c1943ed1fe96eb47a282180a357680b1f2dbeff6269a039367747c5d70729d92#1

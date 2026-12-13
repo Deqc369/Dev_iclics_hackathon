@@ -86,12 +86,18 @@ Secuencia exacta, sin improvisar:
    Que se vea la tabla de lo que entendió, cada fila corregible.
 2. **La cuota en pesos** — escribís `45.000` y aparece `= 10.00 ADA`. Decís:
    *"la tasa la escribe el usuario; la app no la inventa"*.
-3. **Cobrar con la ronda incompleta** — el botón está bloqueado y dice
-   `Round 1 is not fully paid: 1 of 3 members contributed`. Leélo en voz alta:
-   **eso es el contrato explicando por qué no**.
-4. **Los tres aportes y el cobro** — 30 ADA al turno, la ronda avanza.
-5. **Cancelar** — el corte: una natillera con el plazo vencido, 22,5 ADA de
-   vuelta a cada aportante, el token quemado.
+3. **Cobrar con la ronda incompleta** — el botón está bloqueado y dice, en
+   palabras de la app, que *el orden de los turnos todavía no se sorteó: el
+   contrato lo sortea cuando los 3 socios completan la primera ronda*. Leélo en
+   voz alta: **eso es el contrato explicando por qué no**.
+4. **Un aporte real desde el navegador** — el estado pasa a `1 de 3` y el
+   registro guarda el hash `2b9e8db2…0f0d6`. Los tres aportes y el cobro
+   necesitan las firmas de los otros socios; se muestran los hashes de la corrida
+   documentada en el README, no se finge en cámara.
+5. **La salida de C1** — la natillera cerrada del paso 21 (token quemado) prueba
+   el final de una corrida completa. La cancelación con plazo vencido está en el
+   README con su transacción `87c1354b…`: 22,5 ADA de vuelta a cada aportante y
+   el token quemado.
 
 Cerrá el bloque con esta frase, mirando a la cámara:
 
@@ -182,7 +188,7 @@ decirlo antes que inventarlo"*. Eso suma, no resta.
 0:00  Ocho de cada diez colombianos... le quitamos el cuaderno
 0:40  Problema: el primero que cobra no arriesga nada
 4:00  Un UTxO, cuatro acciones, una quinta: cancelar
-7:00  DEMO: lista → pesos → cobro bloqueado → cobro → cancelar
+7:00  DEMO: lista → pesos → cobro bloqueado → aporte real → cerrada
 10:30 Auditoría: el bug del dato forjado, I11, 111 checks
 13:00 0% para entrar, 1-2% optativo, 50-150 mil por grupo al año
 15:30 Un UTxO es el club / dos clubes no hacen cola / fees bajo el monto

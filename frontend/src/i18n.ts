@@ -145,6 +145,11 @@ const es = {
   "actions.reorder.signersLabel":
     "Firmas de socios que usted puede aportar (el organizador se agrega solo)",
   "actions.reorder.signersPlaceholder": "hashes de llave de 56 hex, separados por coma",
+  "actions.cancel": "Cancelar la ronda vencida",
+  "actions.cancel.help":
+    "Cuando el plazo de la ronda venció y no pagaron todos, cualquier socio que haya aportado puede cancelar: cada uno recupera su parte y el token de estado se quema. Nadie gana, nadie queda con la plata trabada.",
+  "actions.cancel.noWallet": "Conecte una billetera: la cancelación la firma un socio que haya aportado.",
+  "actions.label.cancel": "cancelar la ronda",
   "actions.close": "Cerrar la natillera",
   "actions.close.help":
     "Quema el token de estado y devuelve los {amount} restantes al organizador.",
@@ -807,6 +812,11 @@ const en: Record<MessageKey, string> = {
   "actions.reorder.signersLabel":
     "Member signatures you can provide (the organizer is added automatically)",
   "actions.reorder.signersPlaceholder": "56-hex member key hashes, comma separated",
+  "actions.cancel": "Cancel the expired round",
+  "actions.cancel.help":
+    "Once the round's deadline has passed and not everybody paid, any member who contributed can cancel: each one recovers their share and the state token is burned. Nobody wins, nobody is left with money stuck.",
+  "actions.cancel.noWallet": "Connect a wallet: the cancellation is signed by a member who contributed.",
+  "actions.label.cancel": "cancel the round",
   "actions.close": "Close the natillera",
   "actions.close.help":
     "Burns the state token and returns the remaining {amount} to the organizer.",

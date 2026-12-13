@@ -4,6 +4,7 @@ import type { BuiltTx } from "@meshsdk/core";
 import {
   reorderSigners,
   validateClose,
+  validateCancel,
   validateCollect,
   validateContribute,
   validateReorder,
@@ -33,6 +34,7 @@ type Props = {
     collect: () => Promise<BuiltTx>;
     reorder: (newOrder: string[], approvers: string[]) => Promise<BuiltTx>;
     close: () => Promise<BuiltTx>;
+    cancel: () => Promise<BuiltTx>;
   };
 };
 
@@ -128,6 +130,14 @@ export function ActionsPanel({ state, lovelace, keyHash, busy, onRun, actions }:
     keyHash === null
       ? t("actions.close.noWallet")
       : libraryReason(lang, () => validateClose(state, lovelace));
+
+  // C1: la salida cuando una ronda queda trabada. La regla la dicta el
+  // validador —plazo vencido y ronda incompleta—, así que el motivo sale de
+  // `validateCancel` y no se reescribe acá.
+  const cancelReason =
+    keyHash === null
+      ? t("actions.cancel.noWallet")
+      : libraryReason(lang, () => validateCancel(state, lovelace));
 
   const disabled = (reason: string | null): boolean => reason !== null || busy !== null;
   const shown = (reason: string | null, fallback: string): string => reason ?? fallback;
@@ -226,6 +236,22 @@ export function ActionsPanel({ state, lovelace, keyHash, busy, onRun, actions }:
           )}
         </p>
       </div>
+      <div className="action">
+        <button
+          type="button"
+          disabled={disabled(cancelReason)}
+          onClick={() => void onRun(t("actions.label.cancel"), actions.cancel, "close")}
+        >
+          {t("actions.cancel")}
+        </button>
+        <p className={cancelReason === null ? "muted small" : "reason"}>
+          {shown(
+            cancelReason,
+            t("actions.cancel.help"),
+          )}
+        </p>
+      </div>
+
     </section>
   );
 }

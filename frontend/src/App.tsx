@@ -368,6 +368,7 @@ export function App() {
     reorder: async (order: string[], approvers: string[]) =>
       contractNow().reorder(order, approvers),
     close: async () => contractNow().close(),
+    cancel: async () => contractNow().cancel(),
   };
 
   /**

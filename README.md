@@ -14,8 +14,8 @@ Built for the Cardano DevX Hackathon 2026 by this team.
 
 | | |
 |---|---|
-| **The recorded run** | [`docs/demo/index.html`](docs/demo/index.html) — six steps against preprod, scrubable; `recorrido.mp4` is the same as video |
-| **The audit** | [`docs/auditoria.md`](docs/auditoria.md) — what is broken, ranked, and what was deliberately not patched |
+| **The recorded run** | [`docs/demo/index.html`](docs/demo/index.html) — 24 steps against preprod, scrubable; `recorrido.mp4` is the same as video |
+| **The audit** | [`docs/auditoria.md`](docs/auditoria.md) — what was broken, ranked, with the design and status of each fix; only B4 (alerts) remains open |
 | **Security** | [`SECURITY.md`](SECURITY.md) — what holds the money and what is known to be missing |
 | **The protocol** | [`spec/natillera.md`](spec/natillera.md) — actors, datum, redeemers, invariants I1–I16 |
 | **The pitch** | [`docs/pitch.pdf`](docs/pitch.pdf) — and the twenty-minute script in [`docs/pitch-script.md`](docs/pitch-script.md) |
@@ -256,9 +256,9 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 
 | Document | What it is |
 |---|---|
-| [`spec/natillera.md`](spec/natillera.md) | The protocol contract: actors, datum, validators, invariants I1–I11 |
+| [`spec/natillera.md`](spec/natillera.md) | The protocol contract: actors, datum, validators, invariants I1–I16 |
 | [`docs/pitch.html`](docs/pitch.html) · [`.pdf`](docs/pitch.pdf) | The business deck |
-| [`docs/auditoria.md`](docs/auditoria.md) | The audit: what is broken, ranked, with the design for each fix and why two critical ones are deliberately not patched yet |
+| [`docs/auditoria.md`](docs/auditoria.md) | The audit: what was broken, ranked, with the design and status of each fix; the status table is authoritative and only B4 remains open |
 | [`docs/demo/`](docs/demo/) | The recorded end-to-end run: `recorrido.mp4`, a stepped player, and what it does and does not prove |
 | [`docs/agent-administrador.md`](docs/agent-administrador.md) | The administrative layer as a product prompt, with the shipped-versus-designed boundary stated |
 
@@ -280,7 +280,7 @@ PROVIDER_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0 PROVIDER_KEY
 
 ## Publishing the frontend
 
-The repository has no `.env`, so a hosted build starts clean: the demo-signer guard does not fire and no secret ships in the bundle. Point the host at the `frontend/` directory.
+A fresh checkout has no `.env`, so a hosted build starts clean: the demo-signer guard does not fire and no secret ships in the bundle. Point the host at the `frontend/` directory.
 
 | Setting | Value |
 |---|---|
@@ -290,7 +290,7 @@ The repository has no `.env`, so a hosted build starts clean: the demo-signer gu
 | `VITE_CARDANO_NETWORK` | `preprod` |
 | `VITE_PROVIDER_URL` | `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0` |
 | `VITE_PROVIDER_KEY` | the resource key — **public once built**, so use a disposable read-only one |
-| `VITE_NATILLERA_SEED` | optional, prefills the state so the page opens with data |
+| `VITE_NATILLERA_SEED` | optional, prefills the state so the page opens with data. A seed contains `#`, so quote it: `"<txHash>#<index>"` |
 | `VITE_SETTINGS_POLICY` | optional, the Settings NFT policy id; defaults to this deployment's instance |
 | `VITE_SETTINGS_TOKEN_NAME` | optional, the Settings NFT asset name in hex; defaults to `73657474696e6773` |
 | `VITE_SETTINGS_ADDRESS` | optional, the Settings script address; defaults to the configured network's |
@@ -305,9 +305,32 @@ Removing the demo mnemonic only removes the demo signer button. Reading, the CIP
 
 ## Deployed on preprod
 
-Two versions exist, on purpose, and the README says which is which. **v2 is the current one**; v1 stays documented because its natilleras are still valid under the script they were created with and cannot be migrated (M6 in the audit).
+Three versions exist, on purpose, and the README says which is which. **v3 is the current one** — the code in `off-chain/src/natillera.ts` uses `STATE_TOKEN_NAME = "natillera3"` and the spend validator takes the contracts-library Settings script hash and NFT name. v1 and v2 stay documented because their natilleras are still valid under the script they were created with and cannot be migrated (M6 in the audit).
 
-### v2 — the current contract
+### v3 — the current contract
+
+| | |
+|---|---|
+| Network | `cardano-preprod` |
+| State token asset name | `natillera3` |
+| Live state token policy id | `74b8ff2a99218e3ff6dbd4dea2c863e4facefd4a34c4718e219968f36e6174696c6c65726133` |
+| Live state address | `addr_test1wr9jmn2ttjpgkq9a9kzuh92a79k842z6mp5ylzs5yytnvqg6rqatf` |
+| Live seed UTxO (natillera identity) | `8ca7af820f30dd3eb6f0464ee0d2a43bba9a4561b99442257a940af6762fcda3#3` |
+| Organizer | `902fd74faed8d85d0d70d96dd50b0b0577414ed6fd3acb95c3232da9` |
+| Members | `902fd74f…`, `c7c38181…`, `8bfa85fe…` |
+| Contribution / commission | 5 ADA per round / 0 bps |
+| Round | 1 of 3 |
+| Rent buffer | 5 ADA |
+| Settings policy / asset name | `b293dcb25b036748ef53e09106843d3997b171a14631115f9b97c43c` / `73657474696e6773` |
+| Settings address | `addr_test1wzef8h9jtvpkwj8020sfzp5y85ue0vt359rrzy2lnwtug0qr80w4m` |
+| Settings auth key hash | `902f…` |
+| Settings apply delay / pause state | 0 / not paused |
+
+A real contribution was made from the browser against this natillera: tx `2b9e8db2df1d977c00e483ee6da493bff5dc7dabde614aa708df8fbf2030f0d6`, which leaves the state at **1 of 3 paid**.
+
+A closed v3 natillera also exists at seed `c1943ed1fe96eb47a282180a357680b1f2dbeff6269a039367747c5d70729d92#1`; the app reports it as closed.
+
+### v2 — kept for the record (historical)
 
 | | |
 |---|---|
@@ -318,15 +341,15 @@ Two versions exist, on purpose, and the README says which is which. **v2 is the 
 | Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
 | Round duration / bond | 30 days / one contribution |
 
-Two v2 natilleras were run on preprod:
+Two v2 natilleras were run on preprod. They are historical: the v3 app does not read them.
 
-**A live one**, with a round open:
+**A v2 natillera that is no longer readable by the v3 app** — its seed returns "no natillera with that seed":
 
 | | |
 |---|---|
 | State address | `addr_test1wq0mtgszjmfjhpu7ytueh9l8ytrvvq5ff3543y08u0qmugqarp0ux` |
 | State token unit | `31759f474f127ea9763d4d0d2971b6af63244b7dd26ca5c90fb1fe086e6174696c6c65726132` |
-| Seed UTxO | `9b7a0704df1f7a6a0277a3a4dd2263d75ec0fcad50994cfb92c741facceaa439#1` |
+| Seed UTxO | `9b7a0704df1f7a6a0277a3a4dd2263d75ec0fcad50994cfb92c741facceaa439#1` — historical v2 only; **not live** under the v3 app |
 | Creation | `65dc67c4affb3481e042883f8af361d9884006a776ae37879349eb9a856600ed` |
 | One member's contribution | `…` (see `just -f off-chain/Justfile alertas` for the current state) |
 
@@ -351,21 +374,10 @@ Result: 22.5 ADA back to each of the two contributors, the state token burned, n
 | `natillera.spend` script hash | `521e4fc8280f0e23c265bba7e3935e7d64861b5ecfd1adf9ca349b6b` |
 | State token policy id | `28155645b70b4d07f9f7856ca6048369d9d604f9da4ae29591518cde` |
 | State token asset name | `natillera` |
-| Seed UTxO | `177a74463da2dd645fbf45b73a54d208aa36c5f480345dd884ba90fb2f66669e#1` |
+| Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
+| Seed UTxO (natillera identity) | `177a74463da2dd645fbf45b73a54d208aa36c5f480345dd884ba90fb2f66669e#1` (not readable by the v3 app) |
 
 ### The v1 run, transaction by transaction
-
-| | |
-|---|---|
-| Network | `cardano-preprod` |
-| Natillera state address | `addr_test1wpfpun7g9q8sug7zvka60cunte7kfpsmtm8art0eeg6fk6ceazr75` |
-| `natillera.spend` script hash | `521e4fc8280f0e23c265bba7e3935e7d64861b5ecfd1adf9ca349b6b` |
-| State token policy id | `28155645b70b4d07f9f7856ca6048369d9d604f9da4ae29591518cde` |
-| State token asset name | `natillera` |
-| Members / contribution / commission | 3 / 10 ADA per round / 0 bps |
-| Seed UTxO (natillera identity) | `177a74463da2dd645fbf45b73a54d208aa36c5f480345dd884ba90fb2f66669e#1` |
-
-### The run, transaction by transaction
 
 | Step | Transaction |
 |---|---|
@@ -389,10 +401,10 @@ The chain found what the tests could not. Both are worth reading before trusting
 
 ## Network
 
-The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
+The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is deployed on **preprod**:
 
 ```bash
-CARDANO_NETWORK=preview
+CARDANO_NETWORK=preprod
 ```
 To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also need a [Demeter](https://demeter.run) key for that network (`DEMETER_API_KEY`), which is a **secret and lives in the same root `.env`**.
 
@@ -422,7 +434,7 @@ To target a different network, edit that one line to `preview`, `preprod`, or `m
 # Gitignored, because it holds a wallet mnemonic and API keys.
 # Copy this block to `.env` and fill in the values.
 
-CARDANO_NETWORK=preview
+CARDANO_NETWORK=preprod
 
 # Chain connection details.
 # Populated by whichever component provisions a local endpoint during its
@@ -462,7 +474,7 @@ MNEMONIC=
 
 **`.env` is gitignored, and that is not a formality.** It holds the wallet mnemonic and the API keys. Committing it publishes the seed phrase, and anyone who reads it can move the funds. If you ever commit one by accident, treat that wallet as burned: move the funds to a new one.
 
-The old `off-chain/.env.example` still describes the retired two-file split; this section supersedes it, and the file can be deleted when convenient.
+There is no longer an `off-chain/.env.example`: the retired two-file split is gone and this section is the only template. Everything lives in the root `.env`.
 
 ## Production runbook
 
@@ -715,7 +727,7 @@ other component (Vite is pointed at it with `envDir: ".."`, and only
 | `VITE_PROVIDER_KEY` | Key for `VITE_PROVIDER_URL` when that endpoint authenticates with a header, which is how Demeter serves its current Blockfrost-compatible resources. Sent **only** with an explicit `VITE_PROVIDER_URL` |
 | `VITE_PROVIDER_PROXY` | A read proxy that signs the provider call server-side and takes **no key** from the browser. Used when neither URL nor Demeter key is set, so a key never reaches the bundle |
 | `VITE_DEMETER_API_KEY` | A [Demeter](https://demeter.run) resource key; its Blockfrost-compatible URL is derived from it and the network |
-| `VITE_NATILLERA_SEED` | Optional. Fallback seed UTxO (`<txHash>#<index>`) when this browser has not created a natillera; a created one is remembered under `natillera.seed.v1` and wins |
+| `VITE_NATILLERA_SEED` | Optional. Fallback seed UTxO (`<txHash>#<index>`) when this browser has not created a natillera; a created one is remembered under `natillera.seed.v1` and wins. **Quote it** — `VITE_NATILLERA_SEED="<txHash>#<index>"`: dotenv treats an unquoted `#` as the start of a comment and silently drops the index |
 | `VITE_SETTINGS_POLICY` | The contracts-library Settings NFT policy id (56 hex). Defaults to this deployment's instance (`b293…c43c`, see `off-chain/settings.json`). A different deployment overrides it — no code edit |
 | `VITE_SETTINGS_TOKEN_NAME` | The Settings NFT asset name, hex encoded. Defaults to `73657474696e6773` (`settings`) |
 | `VITE_SETTINGS_ADDRESS` | The Settings script address holding the NFT. Defaults to this deployment's address for the configured network (preprod/testnet or mainnet). The app fetches the UTxO carrying the token from here at runtime; it cannot read `settings.json` |
@@ -733,7 +745,9 @@ VITE_CARDANO_NETWORK=preprod
 VITE_DEMETER_API_KEY=
 # Optional: fallback seed UTxO, as <txHash>#<index>. A natillera created in the
 # browser is remembered in localStorage and takes precedence.
-VITE_NATILLERA_SEED=
+# Quote the value: dotenv drops an unquoted `#` (and everything after it), so
+# VITE_NATILLERA_SEED=<txHash>#<index> would lose the index.
+VITE_NATILLERA_SEED="<txHash>#<index>"
 # v3: the contracts-library Settings instance the natillera validator reads
 # `pause_protocol` from. The app finds it on chain by this NFT, so the defaults
 # are this deployment's instance (settings-init, off-chain/settings.json) and a
@@ -771,6 +785,3 @@ browser-safe by design: no `node:fs` behind it, unlike the library's `/node`
 subpath. So the datum encoding, the commission arithmetic and every "is this
 allowed?" check the UI performs are the same code the CLI runs: change the
 contract once and both follow.
-
-Not built yet: the protocol's own validator and tests beyond the generated gift
-card example. The frontend above is the UI for it.

@@ -84,5 +84,5 @@ docs/pitch.pdf · spec/          versionados
 SECURITY.md · auditoria · demo  versionados
 primer commit                   generado por cardano-init
 just build · just test          verdes, e2e de devnet incluido en CI
-validadores en preprod          v2 documentado con hashes y corrida
+validadores en preprod          v3 documentado con hashes y corrida
 ```

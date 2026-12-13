@@ -5,16 +5,20 @@ tres sombreros: seguridad de blockchain, integridad financiera y la práctica re
 natillera colombiana. No es una lista de buenas prácticas: cada hallazgo se refiere a una
 línea o a una decisión concreta de este repositorio.
 
-**Alcance.** `on-chain/validators/natillera.ak` (script hash `521e4fc8…49b6b`),
+**Alcance.** El código actual es **v3** (token de estado `natillera3` y `Cobrar`
+condicionado por contracts-library `Settings`): `on-chain/validators/natillera.ak`,
 `on-chain/validators/state_token.ak`, `on-chain/lib/natillera_helpers.ak`,
 `off-chain/src/natillera.ts`, `frontend/src/**`, y el despliegue documentado en el README.
+El hash de script v1 `521e4fc8…49b6b` sólo aparece aquí como contexto histórico, no es el
+hash desplegado hoy.
 
-**Método.** Lectura del código y de los 76 checks, corrida real en `cardano-preprod`
-(creación, tres aportes, tres cobros, cierre), y revisión independiente previa que ya
-encontró y cerró un agujero de forja de datum (invariante I11).
+**Método.** Lectura del código y de los checks del validador en el commit auditado, corrida
+real en `cardano-preprod` (creación, tres aportes, tres cobros, cierre), y revisión
+independiente previa que ya encontró y cerró un agujero de forja de datum (invariante I11).
 
 **Fecha.** 12 de diciembre de 2026. Este documento es el resultado de la auditoría, no un
-plan de marketing: los hallazgos críticos están sin arreglar y así se dice.
+plan de marketing: cada hallazgo lleva su estado en la tabla de abajo, que es la fuente de
+verdad. Los críticos se cerraron en v2.
 
 ---
 
@@ -35,7 +39,7 @@ Esta sección se agregó después de la revisión, para que el documento no enve
 | **M3** sin motor contable | **Cerrado** | `off-chain/src/book.ts`: mora con gracia y tope, amortización con interés truncado, abonos mora→interés→capital, liquidación con las dos reglas de reparto y conservación aseverada. 38 tests |
 | **M4** sin auditoría por usuario | **Cerrado** | registro local por acción (quién, qué, cuándo, por qué), visible y exportable, con la aclaración de que es libro y no cadena. Verificado en el navegador: tras cargar el estado, la clave `natillera.audit.v1` existe con 400 bytes y el panel muestra 1 entrada. La primera verificación había dado 0 porque se hizo sobre una página anterior a la recarga con el cableado |
 | **M5** un solo firmante | **Aceptado** | es una consecuencia del modelo eUTxO: cada socio firma lo suyo. El tesorero que recoge la plata no tiene forma de firmar por otro, y eso es correcto, no un defecto |
-| **M6** sin versionado | **Cerrado en v2** | el asset name del token de estado es `natillera2`; sección de versiones y migración en el spec |
+| **M6** sin versionado | **Cerrado en v2** | el asset name del token de estado es `natillera2` en v2; la v3 lo sube a `natillera3` y el spec lleva la tabla de versiones y migración |
 | **B1** polvo del cierre al organizador | **Cerrado en v2** | `Cerrar` paga a cada socio su bono y sólo el resto al organizador |
 | **B2** comisión inmutable | **Aceptado** | decisión de seguridad deliberada |
 | **B3** token no transferible | **Aceptado** | con M6 el camino es una natillera nueva y una tabla de migración |
@@ -63,15 +67,15 @@ Cuatro natilleras de intentos fallidos quedaron bajo scripts superados: 25 tADA 
 
 | Severidad | Cantidad | Estado |
 |---|---|---|
-| Crítica | 2 | sin arreglar, con diseño propuesto |
-| Alta | 4 | sin arreglar |
-| Media | 6 | parcialmente mitigados |
-| Baja | 5 | algunos arreglados en esta sesión |
+| Crítica | 2 | **cerradas en v2** (C1, C2) |
+| Alta | 4 | cerradas (A1, A2, A3, A4) |
+| Media | 6 | cerradas salvo M5, que se acepta por el modelo eUTxO |
+| Baja | 5 | 4 cerradas; **B4 es el único hallazgo pendiente** (B2 y B3 se aceptan) |
 
-La conclusión corta: **el contrato cumple lo que promete para un grupo que paga**, y no
-tiene defensa para el caso en que alguien deja de pagar. En una natillera real ese caso no
-es un borde: es el caso. Un sistema que sólo funciona con gente que paga puntualmente no
-resuelve el problema de la natillera, lo decora.
+La conclusión corta: en la v1, el contrato cumplía lo que promete para un grupo que paga y
+no tenía defensa para el caso en que alguien deja de pagar. **La v2 cerró ese caso (C1: plazo
+por ronda y `Cancelar`)**, y el estado de la tabla de arriba es el que manda: hoy no queda
+ningún hallazgo crítico abierto, sólo B4 (alertas).
 
 ---
 
@@ -260,4 +264,4 @@ La ruta correcta, en orden:
 3. Redesplegar como **versión 2**, con el asset name del token incluyendo la versión (M6), y
    mantener la v1 funcionando hasta que la v2 pase la corrida completa en preprod.
 
-Eso es un día de trabajo con su prueba en cadena, no una tarde — y es exactamente lo que se hizo después: la v2 está implementada, con 111 checks de Aiken y la corrida de cancelación probada en preprod. La v1 sigue desplegada y sus natilleras siguen siendo válidas para el script con que nacieron; la app apunta a la v2.
+Eso es un día de trabajo con su prueba en cadena, no una tarde — y es exactamente lo que se hizo después: la v2 está implementada, con los checks de Aiken del commit auditado y la corrida de cancelación probada en preprod; la v3 añade la pausa de contracts-library. La v1 sigue desplegada y sus natilleras siguen siendo válidas para el script con que nacieron; la app apunta a la v3.

@@ -444,9 +444,16 @@ p {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1 1 220px;
+  /* 0 1 auto on purpose: a field is often a child of a vertical flex card, and
+     flex-grow there made the label swallow the card's free space (huge gaps
+     between a textarea and its help text). Only a horizontal row grows. */
+  flex: 0 1 auto;
   font-size: 13px;
   color: var(--muted);
+}
+
+.row > .field {
+  flex: 1 1 220px;
 }
 
 input,
@@ -694,7 +701,9 @@ input[type="checkbox"] {
 
 .field-inline {
   max-width: 320px;
-  flex: 0 1 320px;
+  /* flex-basis is a HEIGHT inside a column; the rate box is one, so only cap
+     the width and let the height follow the content. */
+  flex: 0 0 auto;
 }
 
 .amount-hint {

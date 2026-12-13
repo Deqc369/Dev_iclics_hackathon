@@ -471,6 +471,28 @@ export function App() {
     }
   })();
 
+  // The contract library needs the same seed the actions use when a round-1
+  // contribution completes the round and the turn order must be drawn.
+  const activeSeed = (() => {
+    try {
+      return parseSeedText(seedText, lang);
+    } catch {
+      return undefined;
+    }
+  })();
+
+  // A malformed seed disables the load button, so say why instead of leaving a
+  // disabled control with no explanation.
+  const seedProblem = (() => {
+    if (seedText.trim() === "") return null;
+    try {
+      parseSeedText(seedText, lang);
+      return null;
+    } catch (seedError) {
+      return errorMessage(seedError);
+    }
+  })();
+
   const themeKey = (pref: ThemePref) =>
     pref === "system" ? "theme.system" : pref === "light" ? "theme.light" : "theme.dark";
 
@@ -663,13 +685,23 @@ export function App() {
               value={seedText}
               spellCheck={false}
               placeholder={t("seed.placeholder")}
-              onChange={(event) => setSeedText(event.target.value)}
+              onChange={(event) => {
+                setSeedText(event.target.value);
+                // The previous seed's verdict (missing, closed, failed) is about
+                // another value: drop it as soon as this one changes.
+                setLoadProblem(null);
+              }}
             />
           </label>
           <button type="button" onClick={() => void reload()} disabled={loading || !seedParses}>
             {loading ? t("seed.reading") : t("seed.load")}
           </button>
         </div>
+        {seedProblem === null ? null : (
+          <p className="reason" role="status">
+            {seedProblem}
+          </p>
+        )}
         {loadProblem === null ? null : (
           <p className={loadProblem.kind === "closed" ? "muted" : "reason"} role="status">
             {loadProblem.message}
@@ -748,6 +780,7 @@ export function App() {
             state={loaded.state}
             lovelace={loaded.lovelace}
             keyHash={keyHash}
+            seed={activeSeed}
             busy={busy}
             onRun={run}
             actions={actions}

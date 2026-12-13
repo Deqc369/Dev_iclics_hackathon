@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { BuiltTx } from "@meshsdk/core";
 import {
+  randomCommitment,
   reorderSigners,
   validateClose,
   validateCancel,
@@ -9,6 +10,7 @@ import {
   validateContribute,
   validateReorder,
   type NatilleraState,
+  type SeedUtxo,
 } from "@natillera/core";
 
 import type { AuditAction } from "../audit";
@@ -27,6 +29,8 @@ type Props = {
   lovelace: bigint;
   /** The connected wallet's payment key hash, or null before connecting. */
   keyHash: string | null;
+  /** The seed in the field: round 1 draws the turn order on its last contribution. */
+  seed?: SeedUtxo;
   busy: string | null;
   onRun: RunAction;
   actions: {
@@ -54,7 +58,7 @@ function libraryReason(lang: ReturnType<typeof useLang>, check: () => void): str
  * so a disabled button always carries the library's explanation, labelled as
  * coming from the contract.
  */
-export function ActionsPanel({ state, lovelace, keyHash, busy, onRun, actions }: Props) {
+export function ActionsPanel({ state, lovelace, keyHash, seed, busy, onRun, actions }: Props) {
   const t = useT();
   const lang = useLang();
   const [newOrderText, setNewOrderText] = useState("");
@@ -65,10 +69,21 @@ export function ActionsPanel({ state, lovelace, keyHash, busy, onRun, actions }:
   const ownOrderLabel = t("actions.reorder.orderLabel");
   const ownSignersLabel = t("actions.reorder.signersLabel");
 
+  // C2: a round-1 contribution must carry a 32-byte commitment, and the one
+  // that completes the round also needs the seed to draw the order. The builder
+  // generates the real commitment; this placeholder only asks the library
+  // whether the action is allowed, so the rule stays in one place.
   const contributeReason =
     keyHash === null
       ? t("actions.contribute.noWallet")
-      : libraryReason(lang, () => validateContribute(state, keyHash));
+      : libraryReason(lang, () =>
+          validateContribute(
+            state,
+            keyHash,
+            state.round === 1n ? randomCommitment() : "",
+            seed,
+          ),
+        );
 
   const collect = (() => {
     if (keyHash === null) {

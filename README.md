@@ -269,7 +269,8 @@ Never treat a skipped integration test as proof. If you need the end-to-end run 
 Verified locally: `/` 200, `/api/v0/blocks/latest` 200, `POST /api/v0/...` 405.
 
 ```bash
-cd frontend && VITE_DEMO_MNEMONIC= VITE_PROVIDER_PROXY=/api/v0 npm run build && cd ..
+# Vaciar URL y KEY: si no, Vite inyecta la llave del .env en el bundle.
+cd frontend && VITE_PROVIDER_URL= VITE_PROVIDER_KEY= VITE_PROVIDER_PROXY=/api/v0 VITE_DEMO_MNEMONIC= npm run build && cd ..
 PROVIDER_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0 PROVIDER_KEY=<key> node tools/serve.mjs
 ```
 
